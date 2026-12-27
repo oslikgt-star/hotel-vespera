@@ -59,6 +59,10 @@ void AHotelPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 	PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AHotelPlayerCharacter::MoveRight);
 	PlayerInputComponent->BindAxis(TEXT("Turn"), this, &APawn::AddControllerYawInput);
 	PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &APawn::AddControllerPitchInput);
+
+	// Android/mobile: toque fora das areas dos joysticks virtuais conta como interacao.
+	PlayerInputComponent->BindTouch(IE_Pressed, this, &AHotelPlayerCharacter::OnTouchPressed);
+	PlayerInputComponent->BindTouch(IE_Released, this, &AHotelPlayerCharacter::OnTouchReleased);
 }
 
 void AHotelPlayerCharacter::MoveForward(float Value)
@@ -82,5 +86,29 @@ void AHotelPlayerCharacter::OnInteractPressed()
 	if (InteractionComponent)
 	{
 		InteractionComponent->TryInteract();
+	}
+}
+
+void AHotelPlayerCharacter::OnTouchPressed(ETouchIndex::Type FingerIndex, FVector Location)
+{
+	if (FingerIndex == ETouchIndex::Touch1)
+	{
+		ActiveTouchStart = Location;
+		bTouchTracking = true;
+	}
+}
+
+void AHotelPlayerCharacter::OnTouchReleased(ETouchIndex::Type FingerIndex, FVector Location)
+{
+	if (FingerIndex != ETouchIndex::Touch1 || !bTouchTracking)
+	{
+		return;
+	}
+
+	bTouchTracking = false;
+	const float MaxDistance = FMath::Max(0.0f, TouchTapMaxDistance);
+	if (FVector::DistSquared(ActiveTouchStart, Location) <= FMath::Square(MaxDistance))
+	{
+		OnInteractPressed();
 	}
 }

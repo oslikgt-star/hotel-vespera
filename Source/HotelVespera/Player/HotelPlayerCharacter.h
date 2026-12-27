@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "InputCoreTypes.h"
 #include "HotelPlayerCharacter.generated.h"
 
 class UCameraComponent;
@@ -39,8 +40,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hotel|Player")
 	float EyeHeightOffset = 64.0f;
 
+	/** Distancia maxima (em pixels de tela) para um toque contar como toque curto de interacao. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hotel|Player|Mobile", meta = (ClampMin = "0.0"))
+	float TouchTapMaxDistance = 60.0f;
+
 private:
 	void MoveForward(float Value);
 	void MoveRight(float Value);
 	void OnInteractPressed();
+	void OnTouchPressed(ETouchIndex::Type FingerIndex, FVector Location);
+	void OnTouchReleased(ETouchIndex::Type FingerIndex, FVector Location);
+
+	FVector ActiveTouchStart = FVector::ZeroVector;
+	bool bTouchTracking = false;
 };

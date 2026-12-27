@@ -159,7 +159,11 @@ void UHotelInteractionComponent::UpdatePromptDisplay(AActor* TargetActor)
 	if (IsValid(TargetActor) && TargetActor->Implements<UHotelInteractable>())
 	{
 		const FText ActionText = IHotelInteractable::Execute_GetInteractionText(TargetActor);
+#if PLATFORM_ANDROID
+		const FString Prompt = FString::Printf(TEXT("Toque para interagir: %s"), *ActionText.ToString());
+#else
 		const FString Prompt = FString::Printf(TEXT("[E] %s"), *ActionText.ToString());
+#endif
 		const float SafeDuration = FMath::Max(0.2f, TraceIntervalSeconds * 2.5f);
 		GEngine->AddOnScreenDebugMessage(
 			PromptMessageKey,
