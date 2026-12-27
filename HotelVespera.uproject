@@ -1,0 +1,13 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.4",
+	"Category": "Games",
+	"Description": "Hotel Vespera - Jogo de misterio e terror psicologico em primeira pessoa (Fase 1).",
+	"Modules": [
+		{
+			"Name": "HotelVespera",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

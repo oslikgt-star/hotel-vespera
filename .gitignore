@@ -1,0 +1,56 @@
+# ============================================================
+# HOTEL VESPERA - .gitignore (Unreal Engine 5.4)
+# ============================================================
+
+# Pastas geradas pelo Unreal Engine / builds (nunca versionar)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/Receipts/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# Arquivos de IDE / solucao gerados pelo UnrealBuildTool
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+.vsconfig
+
+# Builds e empacotamentos (APKs/AABs sao publicados nas Releases do GitHub)
+*.apk
+*.aab
+*.obb
+*.ipa
+
+# Assinatura e credenciais (NUNCA versionar)
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+key.properties
+local.properties
+.env
+.env.*
+*.secret
+
+# Arquivos temporarios / sistema operacional
+*.tmp
+*.log
+*.bak
+*.orig
+.DS_Store
+Thumbs.db
+
+# Arquivos de captura/textura locais gigantes fora de Content
+/SourceArt/raw/
