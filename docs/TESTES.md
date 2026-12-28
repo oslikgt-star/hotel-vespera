@@ -80,7 +80,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/desktop/hotel_vespera \
 | Etapa | Resultado |
 |---|---|
 | `gradle --no-daemon :app:assembleDebug` (Java 17, AGP 8.11.1, Gradle 8.14.4) | `BUILD SUCCESSFUL` (35 tarefas) |
-| Artefato | `android/app/build/outputs/apk/debug/app-debug.apk` → `dist/hotel-vespera-v0.2.0-alpha.apk` (7.370.166 bytes; SHA-256 `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578`) |
+| Artefato | `android/app/build/outputs/apk/debug/app-debug.apk` → `dist/hotel-vespera-v0.2.0-alpha.apk` (8.710.642 bytes; SHA-256 `8b30c8669072223e1631a0cd5003c6959cb1b49acae8d4cd2fc0f872e054f238`) |
 | `apksigner verify --verbose` (Java 17, `java -jar .../apksigner.jar`) | `Verifies`; APK Signature Scheme v2: true; 1 signer (Android Debug) |
 | `aapt2 dump badging` / `aapt2 dump xmltree --file AndroidManifest.xml` | `com.hotelvespera.game`, versionCode 2, versionName `0.2.0-alpha`, minSdk 26, targetSdk 35, `extractNativeLibs=true`, `screenOrientation=6`, `native-code: arm64-v8a` |
 | `/usr/bin/zipalign -c -v 4` | `Verification successful` |

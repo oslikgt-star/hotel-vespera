@@ -627,6 +627,7 @@ void Game::handleEvent(const SDL_Event& e) {
       break;
     }
     case SDL_MOUSEMOTION: {
+      if (e.motion.which == SDL_TOUCH_MOUSEID) break;
       float lx = 0.0f, ly = 0.0f;
       toLogical(static_cast<float>(e.motion.x), static_cast<float>(e.motion.y), lx, ly);
       if (!pointerDown_) pointerFromTouch_ = false;
@@ -635,6 +636,7 @@ void Game::handleEvent(const SDL_Event& e) {
     }
     case SDL_MOUSEBUTTONDOWN: {
       if (e.button.button != SDL_BUTTON_LEFT) break;
+      if (e.button.which == SDL_TOUCH_MOUSEID) break;
       float lx = 0.0f, ly = 0.0f;
       toLogical(static_cast<float>(e.button.x), static_cast<float>(e.button.y), lx, ly);
       pointerDown(lx, ly, false);
@@ -642,6 +644,7 @@ void Game::handleEvent(const SDL_Event& e) {
     }
     case SDL_MOUSEBUTTONUP: {
       if (e.button.button != SDL_BUTTON_LEFT) break;
+      if (e.button.which == SDL_TOUCH_MOUSEID) break;
       float lx = 0.0f, ly = 0.0f;
       toLogical(static_cast<float>(e.button.x), static_cast<float>(e.button.y), lx, ly);
       pointerUp(lx, ly);
@@ -818,7 +821,16 @@ void Game::pointerUp(float x, float y) {
   const std::string id = pressedButtonId_;
   pressedButtonId_.clear();
   if (id.empty()) return;
-  const int idx = buttonIndexAt(x, y);
+  int idx = buttonIndexAt(x, y);
+  if (idx < 0) {
+    // Touch slop: accept release slightly outside the pressed button.
+    const UIButton* pressed = findButton(id);
+    if (pressed && pressed->enabled) {
+      const float slop = pointerFromTouch_ ? 18.0f : 6.0f;
+      Rect expanded{pressed->rect.x - slop, pressed->rect.y - slop, pressed->rect.w + slop * 2.0f, pressed->rect.h + slop * 2.0f};
+      if (expanded.contains(x, y)) idx = buttonIndexAt(pressed->rect.x + pressed->rect.w * 0.5f, pressed->rect.y + pressed->rect.h * 0.5f);
+    }
+  }
   if (idx < 0) return;
   UIButton& b = buttons_[static_cast<size_t>(idx)];
   if (b.id != id || !b.enabled) return;
@@ -1191,6 +1203,38 @@ void Game::drawTitle() {
   gfx_.fillRect(Rect{88.0f, 280.0f, 132.0f, 3.0f}, palette::Gold);
   gfx_.fillRect(Rect{230.0f, 281.0f, 86.0f, 1.0f}, withAlpha(palette::Gold, 150));
   drawParagraph(fontBody_, "Toda noite tem um preço.\nSobreviva até as 06:00.", 88.0f, 298.0f, 0.55f, palette::CreamDim, 460.0f, 4.0f, true);
+
+  // Decorative 3D wireframe (small rotating diamond) — subtle depth cue.
+  {
+    const float cx = 1020.0f;
+    const float cy = 250.0f;
+    const float s = 62.0f;
+    const float a = time_ * 0.75f;
+    const float b = time_ * 0.42f;
+    struct V3 { float x,y,z; };
+    const V3 pts[6] = {{0,-1.2f,0},{1,0,0},{0,0,1},{-1,0,0},{0,0,-1},{0,1.2f,0}};
+    float px[6], py[6], pz[6];
+    for (int i=0;i<6;i++) {
+      float x=pts[i].x, y=pts[i].y, z=pts[i].z;
+      float x1 = x*std::cos(a) - z*std::sin(a);
+      float z1 = x*std::sin(a) + z*std::cos(a);
+      float y1 = y*std::cos(b) - z1*std::sin(b);
+      float z2 = y*std::sin(b) + z1*std::cos(b);
+      const float p = 2.8f / (3.2f + z2);
+      px[i]=cx + x1*s*p; py[i]=cy + y1*s*p; pz[i]=z2;
+    }
+    const int edges[12][2]={{0,1},{0,2},{0,3},{0,4},{5,1},{5,2},{5,3},{5,4},{1,2},{2,3},{3,4},{4,1}};
+    for (auto &e : edges) {
+      const float depth = (pz[e[0]] + pz[e[1]]) * 0.5f;
+      const int alpha = static_cast<int>(clampf(95.0f + (depth + 1.0f) * 55.0f, 50.0f, 200.0f));
+      gfx_.drawLine(px[e[0]], py[e[0]], px[e[1]], py[e[1]], withAlpha(palette::GoldBright, alpha), 1.5f);
+    }
+    for (int i=0;i<6;i++) {
+      const int alpha = static_cast<int>(clampf(120.0f + (pz[i] + 1.0f) * 60.0f, 70.0f, 255.0f));
+      gfx_.fillRect(Rect{px[i]-2.0f, py[i]-2.0f, 4.0f, 4.0f}, withAlpha(palette::Cream, alpha));
+    }
+    drawText(fontSemi_, "QUARTO 013", cx, cy + 96.0f, 0.30f, withAlpha(palette::Gold, 150), TextAlign::Center, 0.0f, 4.0f, true);
+  }
 
   for (const auto& b : buttons_) drawButton(b);
 

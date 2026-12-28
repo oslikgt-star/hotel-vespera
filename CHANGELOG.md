@@ -120,9 +120,9 @@ com esquema v2) — anexado à Release `v0.1.0-alpha`.
 ## [v0.2.0-alpha] — 2026-12-28 — Escritório, interações e validação em aparelho
 
 **Branch:** `android-native` (sem push, tag ou Release no GitHub; aguarda teste em aparelho).
-**APK:** `hotel-vespera-v0.2.0-alpha.apk` (arm64-v8a, Android 8.0+, 7.370.166 bytes,
+**APK:** `hotel-vespera-v0.2.0-alpha.apk` (arm64-v8a, Android 8.0+, 8.710.642 bytes,
 `versionCode 2`, `versionName '0.2.0-alpha'`, assinado em debug com esquema v2) — preparado em
-`dist/`; SHA-256 `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578`.
+`dist/`; SHA-256 `8b30c8669072223e1631a0cd5003c6959cb1b49acae8d4cd2fc0f872e054f238`.
 
 ### Added
 
@@ -171,6 +171,14 @@ com esquema v2) — anexado à Release `v0.1.0-alpha`.
 - `Game`: `ButtonKind::Toggle`, sliders 40..200 para arrasto, `postFxVignetteEnabled`/
   `postFxGrainEnabled`, `applyKeepAwake`, navegação do leitor e autotest ampliado.
 - Todas as 12 capturas anteriores regeneradas + 4 novas em `docs/images/capturas/`.
+
+### Fixed
+
+- **Hitboxes/toque (relato do usuário):** ignorados eventos de mouse sintetizados por toque
+  (`SDL_TOUCH_MOUSEID`) para evitar duplo processamento, e a soltura de toque ganhou tolerância
+  de 18 px para não perder clique por leve desvio do dedo.
+- **Visual 3D decorativo:** wireframe 3D rotativo (diamante) na tela de título (SDL2, sem
+  dependências novas).
 
 ### Known limitations
 

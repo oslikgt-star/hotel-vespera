@@ -122,7 +122,7 @@ EGL e desempenho. A tela em segundo plano foi encerrada antes desses testes.
 |---|---|
 | `scripts/build-native-android.sh` (NDK r30, `--clean --jobs 2`) | exit 0; 280/280 alvos; `libSDL2.so` (1.728.096 bytes) e `libmain.so` (4.788.432 bytes) ARM64 gerados e organizados com assets (14.020.901 bytes) em `build/android-native/` |
 | `readelf -d` / `-h` / `-lW` | SONAMEs `libSDL2.so` e `libmain.so`; `libmain.so` NEEDED `libSDL2.so, libm.so, libdl.so, libc.so`; **sem RPATH/RUNPATH**; `T SDL_main`; ELF64 AArch64; `LOAD` alinhados em `0x4000` |
-| `gradle --no-daemon :app:assembleDebug` | `BUILD SUCCESSFUL` (35 tarefas); APK `app-debug.apk` gerado e copiado para `dist/hotel-vespera-v0.2.0-alpha.apk` (7.370.166 bytes, SHA-256 `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578`) |
+| `gradle --no-daemon :app:assembleDebug` | `BUILD SUCCESSFUL` (35 tarefas); APK `app-debug.apk` gerado e copiado para `dist/hotel-vespera-v0.2.0-alpha.apk` (8.710.642 bytes, SHA-256 `8b30c8669072223e1631a0cd5003c6959cb1b49acae8d4cd2fc0f872e054f238`) |
 | `aapt2 dump badging` / `xmltree --file AndroidManifest.xml` | `com.hotelvespera.game`, versionCode 2, versionName `0.2.0-alpha`, minSdk 26, targetSdk 35, `extractNativeLibs=true`, `screenOrientation=6`, `native-code: arm64-v8a`; 9 WAV no APK |
 | `apksigner verify --verbose` (Java 17) / `zipalign -c -v 4` / `unzip -l` | assinatura v2 (1 signer) verificada; `Verification successful`; `lib/arm64-v8a/libSDL2.so`, `libmain.so`, `classes.dex` e 9 WAV + assets presentes |
 | Autotest desktop (mesmo código C++/SDL2) | 17/17 alvos, exit 0, **70/70 verificações**, 16 capturas (ver [`TESTES.md`](TESTES.md)) |
