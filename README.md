@@ -69,7 +69,7 @@
 
 - **Logo oficial (ilustrativo):** `docs/images/logo.png` — emblema de fechadura em estilo art-déco, paleta vinho, dourado envelhecido, preto, bege e marrom.
 - **Banner:** `docs/images/banner.png` — peça de apresentação do repositório.
-- **Social preview:** `docs/images/social_preview.png` — imagem de compartilhamento do GitHub.
+- **Social preview:** `docs/images/social_preview.png` — imagem de compartilhamento (1280 × 640). Para exibi-la no cartão de compartilhamento do GitHub, carregue o arquivo em **Settings → Social preview** do repositório; o GitHub não permite esse envio por API.
 - Todos são **arte gráfica original** produzida por script (Pillow), sem imagens de terceiros. Não são capturas do jogo.
 
 ## 🏨 Nome
