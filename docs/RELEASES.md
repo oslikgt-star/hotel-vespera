@@ -35,7 +35,7 @@
 
 | Versão | Data | Commit | APK | SHA-256 | Estado |
 |---|---|---|---|---|---|
-| `v0.1.0-alpha` | 2026-12-28 | tag `v0.1.0-alpha` | `hotel-vespera-v0.1.0-alpha.apk` (8.657.866 bytes) | `c0744a16a4225502c32616cb4983211af63d35da08f463240a7d65e0cfe11679` | Publicada na branch `android-native` (ver [`releases/v0.1.0-alpha.md`](releases/v0.1.0-alpha.md)) |
+| `v0.1.0-alpha` | 2026-12-28 | tag `v0.1.0-alpha` | `hotel-vespera-v0.1.0-alpha.apk` (8.657.891 bytes) | `19bb2832d7548cbbe378bd0e3b5d8a978195d54b5e33d9c29a6ea36419b24434` | Publicada na branch `android-native` (ver [`releases/v0.1.0-alpha.md`](releases/v0.1.0-alpha.md)) |
 
 > A tabela é atualizada a cada Release. Se a publicação de uma versão falhar, ela fica
 > registrada como “preparada, não publicada” e o motivo é anotado na página da versão.

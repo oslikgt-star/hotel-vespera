@@ -39,7 +39,7 @@ bash scripts/build-native-android.sh --out "$PWD/build/android-native" --jobs 4 
   --build-dir "$PWD/build/android-arm64" [--clean]
 # saída esperada: "Native build staged at .../build/android-native"
 #   build/android-native/jniLibs/arm64-v8a/libSDL2.so  (~1,7 MB)
-#   build/android-native/jniLibs/arm64-v8a/libmain.so  (~4,6 MB)
+#   build/android-native/jniLibs/arm64-v8a/libmain.so  (~4,5 MB)
 #   build/android-native/assets/...
 
 cd android
@@ -86,24 +86,23 @@ O `app/build.gradle` lê o stage de `../build/android-native` (`jniLibs` e `asse
 
 | Verificação | Resultado |
 |---|---|
-| `scripts/build-native-android.sh` (NDK r30, `--jobs 4`) | exit 0; 279 alvos CMake; `libSDL2.so` 1,7 MB e `libmain.so` 4,6 MB organizados com assets |
-| `readelf -d libmain.so` | `NEEDED libSDL2.so`, `libm.so`, `libdl.so`, `libc.so`; `SONAME libmain.so` |
-| `readelf -h libmain.so` | ELF64, AArch64 |
+| `scripts/build-native-android.sh` (NDK r30, `--clean --jobs 2`) | exit 0; 279 alvos CMake; `libSDL2.so` e `libmain.so` ARM64 gerados e organizados com assets |
+| `readelf -d libSDL2.so` | `SONAME libSDL2.so`; NEEDED `libm.so`, `libOpenSLES.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libGLESv1_CM.so`, `libGLESv2.so`, `libc.so`; **sem RPATH/RUNPATH** |
+| `readelf -d libmain.so` | `SONAME libmain.so`; NEEDED `libSDL2.so`, `libm.so`, `libdl.so`, `libc.so`; **sem RPATH/RUNPATH** |
+| `readelf -h` (ambas) | ELF64, AArch64, shared object |
 | `nm -D libmain.so \| grep SDL_main` | símbolo `T SDL_main` exportado |
 | `readelf -lW` das duas `.so` | segmentos `LOAD` alinhados em `0x4000` (16 KB, exigência Android 15+) |
-| `gradle --no-daemon :app:assembleDebug` | `BUILD SUCCESSFUL`; APK de 8.657.866 bytes |
+| `gradle --no-daemon :app:assembleDebug` | `BUILD SUCCESSFUL`; APK debug gerado |
 | `apksigner verify --verbose` | `Verifies`; APK Signature Scheme v2: true; 1 signer (Android Debug) |
 | `aapt2 dump badging` | `package: com.hotelvespera.game`, versionCode 1, versionName `0.1.0-alpha`, minSdk 26, targetSdk 35, label `Hotel Véspera`, launchable-activity `com.hotelvespera.game.HotelActivity`, `uses-feature screen.landscape` |
-| `aapt2 dump xmltree AndroidManifest.xml` | `extractNativeLibs=true`, `screenOrientation=6` (sensorLandscape) |
+| `aapt2 dump xmltree AndroidManifest.xml` | `extractNativeLibs=true`; `screenOrientation=6` (sensorLandscape) |
 | `zipalign -c -v 4` | `Verification successful` |
-| `unzip -l` | `lib/arm64-v8a/libSDL2.so`, `lib/arm64-v8a/libmain.so`, `classes.dex` e todos os assets presentes; `.so` comprimidas (coerente com `extractNativeLibs=true`) |
-| Instalação no aparelho | **Instalado com sucesso** via instalador do Android (o usuário confirmou); pacote `com.hotelvespera.game` versionCode 1 |
+| `unzip -l` | `lib/arm64-v8a/libSDL2.so`, `lib/arm64-v8a/libmain.so`, `classes.dex` e todos os assets presentes |
+| Instalação + abertura no aparelho | **Instalado e aberto** (`com.hotelvespera.game` versionCode 1). Teste real (tela em segundo plano do Buddy, retrato 1080×2400 sem rotação): título renderizou; toque em “Iniciar Plantão” abriu o escritório com HUD (00:00, Noite 1, ENERGIA 100%, LUCIDEZ 100%), botões `<` `>`, “Menu” e hotspots “Telefone”, “Livro de hóspedes”, “Monitor”; toques nas coordenadas certas. Jogo apareceu letterboxed no topo (limitação da tela virtual). |
 
-**Não validado ainda em aparelho:** abertura visual/tela de título, resposta ao toque, áudio
-real, rotação, desempenho e comportamento após segundo plano. O pareamento de depuração sem
-fio do Buddy caiu durante a sessão (o Android recusou a chave), então a tela não pôde ser
-inspecionada após a instalação. Esse é o primeiro teste a fazer na v0.2.0 (ou assim que o
-pareamento for refeito em Configurações → Modo segundo plano → Parear).
+**Ainda não validado em aparelho (próxima verificação):** fluxo completo dos modais
+(Livro/Monitor/Telefone/Menu), áudio real, segundo plano/retomada, rotação/recriação de contexto
+EGL e desempenho. A tela em segundo plano foi encerrada antes desses testes.
 
 ## 5. Instalação manual
 

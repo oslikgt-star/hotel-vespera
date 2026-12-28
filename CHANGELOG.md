@@ -10,7 +10,7 @@ semântico com sufixos `Alpha`/`Beta`.
 ## [v0.1.0-alpha] — 2026-12-28 — Estrutura inicial nativa (C++17 + SDL2)
 
 **Branch:** `android-native` (órfã; a versão Unreal permanece na `main`).
-**APK:** `hotel-vespera-v0.1.0-alpha.apk` (arm64-v8a, Android 8.0+, 8,6 MB, assinado em debug
+**APK:** `hotel-vespera-v0.1.0-alpha.apk` (arm64-v8a, Android 8.0+, 8,3 MB, assinado em debug
 com esquema v2) — anexado à Release `v0.1.0-alpha`.
 
 ### Added
@@ -39,9 +39,11 @@ com esquema v2) — anexado à Release `v0.1.0-alpha`.
   restaurar padrões e salvamento automático.
 - **Tela Sobre** com resumo do cânone, escopo honesto da versão, dossiês dos quatro
   personagens (Elias, Helena, Artur, O Hóspede) com retratos e créditos de tecnologia/fontes.
-- **Escritório provisório navegável:** panorama 1920×720 com pan por arrasto/toque, inércia ao
-  soltar, botões `<`/`>` e teclado (`A`/`D`, setas), hotspots clicáveis para Telefone, Livro de
-  Hóspedes e Monitor, e botão Menu.
+- **Escritório provisório navegável:** panorama 1920×720 (arte provisória gerada por
+  `tools/generate_assets.py`; ver `docs/images/capturas/05_escritorio.png` e
+  `06_livro_hospedes.png`) com pan por arrasto/toque, inércia ao soltar, botões `<`/`>` e
+  teclado (`A`/`D`, setas), hotspots clicáveis para Telefone, Livro de Hóspedes e Monitor, e
+  botão Menu.
 - **Modais provisórios:** Telefone (linha muda/estática, prévia da v0.1.0), Livro de Hóspedes
   (páginas em branco + bilhete cânone “Bem-vindo de volta, senhor. Seu quarto continua
   reservado.”), Monitor (6 câmeras listadas como `OFF`), Menu do plantão (continuar no

@@ -49,10 +49,14 @@ A versão anterior (projeto Unreal Engine 5.4.4, que nunca chegou a ser compilad
 - ✅ **Build nativo Android ARM64** (`libSDL2.so` 2.32.10 + `libmain.so`), compilado com NDK r30,
   CMake e Ninja, usando `scripts/build-native-android.sh`.
 - ✅ **APK real assinado** (`com.hotelvespera.game`, versionCode 1, versionName `0.1.0-alpha`,
-  minSdk 26 / Android 8.0+, targetSdk 35, arm64-v8a), verificado com `apksigner` e `aapt2`.
-- ✅ **APK instalado com sucesso em um aparelho Android** (o usuário confirmou a instalação).
-  ⚠️ A abertura visual no aparelho não pôde ser conferida nesta sessão porque o modo segundo
-  plano do Buddy perdeu o pareamento de depuração sem fio; veja [limitações](#-limitações-honestas).
+  minSdk 26 / Android 8.0+, targetSdk 35, arm64-v8a), verificado com `readelf`, `nm`,
+  `apksigner`, `aapt2` e `zipalign`.
+- ✅ **APK instalado e aberto em aparelho Android** (usuário confirmou). Teste real pela tela em
+  segundo plano do Buddy: a tela de título renderizou corretamente; um toque em “Iniciar Plantão”
+  abriu o escritório com HUD (00:00, Noite 1, ENERGIA 100%, LUCIDEZ 100%), botões `<` `>`,
+  “Menu” e hotspots “Telefone”, “Livro de hóspedes” e “Monitor”; os toques foram entregues nas
+  coordenadas certas. (A tela em segundo plano do Buddy é retrato 1080×2400 e não gira, então o
+  jogo apareceu letterboxed pequeno no topo — limitação da tela virtual, não do aparelho em uso normal.)
 - ✅ **Build desktop Linux** (mesmo código C++ e SDL2) executado com autotest automático:
   **28 verificações aprovadas** e **12 capturas reais** (`docs/images/capturas/`).
 - ✅ **Tela de título** com Iniciar Plantão, Continuar (quando há save), Configurações e Sobre.
@@ -72,6 +76,10 @@ A versão anterior (projeto Unreal Engine 5.4.4, que nunca chegou a ser compilad
 - ✅ **Android:** atividade `HotelActivity` sobre `SDLActivity`, paisagem, tela cheia,
   `extractNativeLibs=true`, assets dentro do APK, recarga de texturas em `SDL_RENDER_DEVICE_RESET`
   e pausa com salvamento em `SDL_APP_WILLENTERBACKGROUND`.
+
+**Ainda NÃO verificado no aparelho (próxima verificação):** fluxo completo dos modais
+(Livro/Monitor/Telefone/Menu), áudio real, segundo plano/retomada, rotação/recriação de contexto
+e desempenho (a tela em segundo plano foi encerrada antes desses testes).
 
 **Planejado — ainda NÃO implementado (roadmap):** relógio 00h–06h jogável, consumo de energia
 por equipamento e blecaute, câmeras funcionais, IA dos quatro antagonistas (Elias, Helena, Artur
@@ -211,8 +219,9 @@ toolchain) e o que cada validação verifica em [`docs/ANDROID.md`](docs/ANDROID
    `adb install hotel-vespera-v0.1.0-alpha.apk`.
 3. Abra **Hotel Véspera**. O jogo inicia em paisagem, em tela cheia.
 
-Requisitos: Android 8.0+ (API 26), aparelho ARM64 (`arm64-v8a`), ~9 MB de APK e ~23 MB após
-instalar (assets + bibliotecas), toque em tela paisagem. Não requer internet nem permissões.
+Requisitos: Android 8.0+ (API 26), aparelho ARM64 (`arm64-v8a`), ~8,3 MB de APK e ~20,5 MB após
+instalar (14,0 MB de assets + 1,7 MB de `libSDL2.so` + ~4,7 MB de `libmain.so`), toque em tela
+paisagem. Não requer internet nem permissões.
 
 ---
 

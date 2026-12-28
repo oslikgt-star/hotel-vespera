@@ -88,27 +88,25 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/desktop/hotel_vespera \
 | Etapa | Resultado |
 |---|---|
 | `gradle --no-daemon :app:assembleDebug` (Java 17, AGP 8.11.1, Gradle 8.14.4) | `BUILD SUCCESSFUL` (1 min 5 s na última execução incremental; 2 min 2 s na primeira) |
-| Artefato | `android/app/build/outputs/apk/debug/app-debug.apk`, 8.657.866 bytes, SHA-256 `c0744a16a4225502c32616cb4983211af63d35da08f463240a7d65e0cfe11679` |
+| Artefato | `android/app/build/outputs/apk/debug/app-debug.apk`, 8.657.891 bytes, SHA-256 `19bb2832d7548cbbe378bd0e3b5d8a978195d54b5e33d9c29a6ea36419b24434` |
 | `apksigner verify --verbose --print-certs` | `Verifies`; v2: true; 1 signer `CN=Android Debug` (SHA-256 `8fd17283...1133d0`) |
 | `aapt2 dump badging` | `com.hotelvespera.game`, versionCode 1, versionName `0.1.0-alpha`, minSdk 26, targetSdk 35, `HotelActivity` launchable, label `Hotel Véspera` |
 | `aapt2 dump xmltree` | `extractNativeLibs=true`; `screenOrientation=6` |
 | `zipalign -c -v 4` | `Verification successful` |
-| `unzip -l` / `unzip -v` | `lib/arm64-v8a/libSDL2.so` (1.728.080 B) e `libmain.so` (4.740.248 B) comprimidas, `classes.dex`, 8 assets de áudio, 2 fundos, 4 retratos, 6 arquivos de fonte, 5 ícones `mipmap` |
-| **Instalação no aparelho** | `phone_install_apk` abriu o instalador; `phone_wait_for_install` retornou `Installed com.hotelvespera.game (versionCode 1). The user confirmed the install.` |
+| `unzip -l` / `unzip -v` | `lib/arm64-v8a/libSDL2.so` (1.728.096 B) e `libmain.so` (4.741.528 B) comprimidas, `classes.dex`, 8 assets de áudio, 2 fundos, 4 retratos, 6 arquivos de fonte, 5 ícones `mipmap` |
+| **Instalação no aparelho** | Instalado com sucesso (`com.hotelvespera.game`, versionCode 1, confirmação do usuário). |
+| **Abertura/uso real no aparelho (teste parcial)** | Teste real pela tela em segundo plano do Buddy: tela de título renderizou corretamente; toque em “Iniciar Plantão” abriu o escritório com HUD (00:00, Noite 1, ENERGIA 100%, LUCIDEZ 100%), botões `<` `>`, “Menu” e hotspots “Telefone”, “Livro de hóspedes” e “Monitor”; toques entregues nas coordenadas certas. A tela em segundo plano é retrato (1080×2400) e não gira, então o jogo apareceu letterboxed pequeno no topo (limitação da tela virtual, não do aparelho em uso normal). |
 
 ### O que NÃO foi testado
 
-- **Abertura visual do app instalado no aparelho** e navegação por toque real: o modo segundo
-  plano do Buddy perdeu o pareamento de depuração sem fio (chave recusada pelo Android) pouco
-  depois da instalação, impedindo ler a tela/pressionar botões. Portanto **não há captura de
-  tela do APK rodando no aparelho**; as capturas em `docs/images/capturas/` são do build
-  desktop com o mesmo código C++ e os mesmos assets.
+- **Fluxo completo dos modais no aparelho** (Livro/Monitor/Telefone/Menu — abrir, ler, fechar e voltar).
 - **Áudio no aparelho** (saída real, fones, volume do sistema).
-- **Desempenho** (FPS, tempo de carregamento, memória) em aparelho real.
 - **Segundo plano / retorno / rotação / perda de contexto EGL** em aparelho real — o código
   existe (`WILLENTERBACKGROUND`, `RENDER_DEVICE_RESET`), mas não foi exercitado em hardware.
+- **Desempenho** (FPS, tempo de carregamento, memória) em aparelho real.
 - **Multi-touch e áreas de corte/notch** em telas reais.
 - **Teste de corrupção de save** automatizado (o código tem validação e fallback; a leitura de
   um save válido foi exercitada no autotest).
 
-Esses itens são a primeira prioridade de verificação da v0.2.0.
+Esses itens são a próxima prioridade de verificação em aparelho (v0.2.0): modais, áudio,
+segundo plano/retomada, rotação e desempenho.
