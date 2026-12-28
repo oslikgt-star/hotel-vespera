@@ -5,9 +5,10 @@
 > texto diz isso de forma explícita em vez de inventar detalhes. Alterações de narrativa devem
 > ser registradas no `CHANGELOG.md` e neste arquivo.
 >
-> **Regra de honestidade:** na v0.1.0 Alpha o jogo **não implementa** a história além do
-> bilhete de boas-vindas e dos textos de prévia do telefone, livro e monitor. Este documento
-> descreve a história planejada, não conteúdo jogável atual.
+> **Regra de honestidade:** na v0.2.0 Alpha o jogo **não implementa** a história além do
+> bilhete de boas-vindas, do registro de prévia do Livro de Hóspedes, do histórico de prévia do
+> telefone (somente com texto já existente na v0.1.0) e da lista de câmeras do monitor. Este
+> documento descreve a história planejada, não conteúdo jogável atual.
 
 ## 1. Premissa
 
@@ -59,14 +60,15 @@ psicológico.
   - o **livro de hóspedes**;
   - os **documentos**;
   - o **arquivo subterrâneo**.
-- Esses elementos são **planejados**; na v0.1.0 Alpha apenas o bilhete aparece em jogo (no
-  modal Livro de Hóspedes), junto com prévias atmosféricas do telefone e do monitor.
+- Esses elementos são **planejados**; na v0.2.0 Alpha apenas o bilhete aparece em jogo (no
+  leitor do Livro de Hóspedes), junto com o histórico de prévia do telefone e a lista do monitor,
+  sem fatos narrativos novos.
 
 ## 5. Noites
 
 - O jogo principal tem **6 noites** (00h–06h) mais a **Noite 7 secreta “QUARTO 013”**,
   desbloqueada depois de completar as 6 noites e encontrar os segredos.
-- Na v0.1.0 Alpha existe apenas o estado `NightManager` (noite 1..7, com teto 7) e o HUD
+- Na v0.2.0 Alpha existe apenas o estado `NightManager` (noite 1..7, com teto 7) e o HUD
   “turno de teste” com relógio parado em 00:00 — **não há relógio avançando, objetivos,
   desbloqueio nem progressão**. A Noite 7 é só um limite numérico até a v0.8.0 Beta.
 - O conteúdo narrativo de cada noite será definido na fase de história e registrado aqui e em
@@ -98,7 +100,7 @@ no código.
 - **Augusto Valença** — fundador do hotel (1924); presença histórica e narrativa, obcecado por
   preservar memórias e padrões.
 
-Fichas completas em [`PERSONAGENS.md`](PERSONAGENS.md). Na v0.1.0 Alpha os quatro antagonistas
+Fichas completas em [`PERSONAGENS.md`](PERSONAGENS.md). Na v0.2.0 Alpha os quatro antagonistas
 existem apenas como identidade, enum de estados e assinatura de `update()`, com o
 `EnemyManager` desligado: **não há IA, spawn ou ameaça em jogo**.
 
@@ -106,7 +108,7 @@ existem apenas como identidade, enum de estados e assinatura de `update()`, com 
 
 A bíblia prevê **13 ambientes** no jogo completo. A lista definitiva será fechada nas fases de
 ambiente/narrativa; o único ambiente existente hoje é o **escritório/recepção provisório** da
-v0.1.0 Alpha (panorama 2D de 1920×720 gerado por script). Ambientes citados no cânone:
+v0.2.0 Alpha (panorama 2D de 1920×720 gerado por script). Ambientes citados no cânone:
 recepção, corredor de serviço, elevador (com painel e 13º andar), arquivo subterrâneo (central
 do Projeto Véspera).
 
@@ -136,13 +138,13 @@ do Projeto Véspera).
 | Elementos de mistério: botão do 13º andar, ligação de 1979, gravações, livro de hóspedes, documentos, arquivo subterrâneo | **Cânone** |
 | Biografia detalhada do jogador e de Augusto; condições dos finais; texto de cada gravação/documento; destino final de cada entidade; motivo real do fechamento em 1979 | **A definir na fase de história** — não inventar sem registro |
 
-## 11. Estado real no jogo (v0.1.0 Alpha)
+## 11. Estado real no jogo (v0.2.0 Alpha)
 
 | Elemento da história | No jogo hoje |
 |---|---|
-| Recepção/escritório | Panorama 2D provisório gerado por script, paleta aplicada |
-| Bilhete de boas-vindas | Implementado no modal Livro de Hóspedes, com o texto cânone |
-| Telefone / Monitor | Modais de prévia com texto atmosférico e câmeras listadas como `OFF` |
+| Recepção/escritório | Panorama 2D provisório gerado por script, paleta aplicada, brilho do abajur e poeira sutil, hotspots com feedback e dica contextual |
+| Bilhete de boas-vindas | Implementado no leitor `DocumentReader` do Livro de Hóspedes (2 páginas), com o texto cânone exato |
+| Telefone / Monitor | Leitor de documentos com histórico de 4 entradas reaproveitando somente texto da v0.1 (ligações/eventos na v0.5.0); monitor com câmeras listadas como `OFF` |
 | Noite atual 1..7 | Estado em `NightManager` e HUD; relógio parado em 00:00 (“turno de teste”) |
 | Rótulos de personagens na tela Sobre | Nome, papel, associação de cânone e resumo de uma linha |
 | Entidades ativas, gravações, documentos, finais, Noite 7, botão 13, ligação de 1979, arquivo subterrâneo | **Não implementados** |

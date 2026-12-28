@@ -38,8 +38,8 @@ export ANDROID_NDK_HOME=/caminho/para/android-ndk-r30
 bash scripts/build-native-android.sh --out "$PWD/build/android-native" --jobs 4 \
   --build-dir "$PWD/build/android-arm64" [--clean]
 # saída esperada: "Native build staged at .../build/android-native"
-#   build/android-native/jniLibs/arm64-v8a/libSDL2.so  (~1,7 MB)
-#   build/android-native/jniLibs/arm64-v8a/libmain.so  (~4,5 MB)
+#   build/android-native/jniLibs/arm64-v8a/libSDL2.so  (1.728.096 bytes)
+#   build/android-native/jniLibs/arm64-v8a/libmain.so  (4.788.432 bytes)
 #   build/android-native/assets/...
 
 cd android
@@ -75,14 +75,26 @@ O `app/build.gradle` lê o stage de `../build/android-native` (`jniLibs` e `asse
     37.0.0). **Em uma máquina glibc comum, comente essa linha** para o AGP usar o aapt2 oficial.
   - `java` padrão pode ser o 21 com problema de execução de página de memória; exportar
     `JAVA_HOME=/usr/lib/jvm/java-17-openjdk` e `PATH="$JAVA_HOME/bin:$PATH"` resolve.
+  - O `java` padrão (21) e o wrapper `apksigner` do SDK falham em musl
+    (`Failed to mark memory page as executable`); para verificar a assinatura use
+    `/usr/lib/jvm/java-17-openjdk/bin/java -jar /root/android-sdk/build-tools/lib/apksigner.jar verify --verbose <apk>`.
+  - Os binários `aapt`/`zipalign` do SDK são glibc; use `/usr/bin/aapt2` e `/usr/bin/zipalign`
+    (build-tools 37.0.0 do sistema). Para inspecionar o manifesto:
+    `/usr/bin/aapt2 dump xmltree --file AndroidManifest.xml <apk>`.
   - O Ninja emite `ninja: bad depfile: '<byte>' is not a valid target character` quando o
     caminho do projeto contém acentos; é ruído do depfile, o build conclui normalmente.
+  - O build **desktop** no mesmo host (sem gcc, apenas clang/musl) precisa das flags explícitas:
+    `-DCMAKE_CXX_FLAGS="-isystem /usr/include/c++/15.2.0 -isystem /usr/include/c++/15.2.0/aarch64-alpine-linux-musl"`
+    e `-DCMAKE_EXE_LINKER_FLAGS="-B/usr/lib/gcc/aarch64-alpine-linux-musl/15.2.0 -fuse-ld=lld -L/usr/lib/gcc/aarch64-alpine-linux-musl/15.2.0 -L/tmp/hotel-vespera-gccshim"`.
 - **Assinatura:** `assembleDebug` assina com a chave de depuração padrão do Android (esquema
   v2). É um APK instalável, adequado ao Alpha. Para um APK de distribuição, crie um keystore
   próprio **fora do repositório** e assine com `apksigner` ou configure `signingConfigs` local
   (nunca versione `.jks`/senhas — já cobertos pelo `.gitignore`).
 
-## 4. Validação executada na v0.1.0-alpha
+## 4. Validação executada na v0.1.0-alpha (histórico)
+
+> A v0.1.0-alpha está publicada com tag e Release. A validação da v0.2.0-alpha está na seção 4.2
+> abaixo; o teste em aparelho da v0.2.0 ainda está pendente.
 
 | Verificação | Resultado |
 |---|---|
@@ -104,11 +116,29 @@ O `app/build.gradle` lê o stage de `../build/android-native` (`jniLibs` e `asse
 (Livro/Monitor/Telefone/Menu), áudio real, segundo plano/retomada, rotação/recriação de contexto
 EGL e desempenho. A tela em segundo plano foi encerrada antes desses testes.
 
+### 4.2. Validação executada na v0.2.0-alpha (preparada, não publicada)
+
+| Verificação | Resultado |
+|---|---|
+| `scripts/build-native-android.sh` (NDK r30, `--clean --jobs 2`) | exit 0; 280/280 alvos; `libSDL2.so` (1.728.096 bytes) e `libmain.so` (4.788.432 bytes) ARM64 gerados e organizados com assets (14.020.901 bytes) em `build/android-native/` |
+| `readelf -d` / `-h` / `-lW` | SONAMEs `libSDL2.so` e `libmain.so`; `libmain.so` NEEDED `libSDL2.so, libm.so, libdl.so, libc.so`; **sem RPATH/RUNPATH**; `T SDL_main`; ELF64 AArch64; `LOAD` alinhados em `0x4000` |
+| `gradle --no-daemon :app:assembleDebug` | `BUILD SUCCESSFUL` (35 tarefas); APK `app-debug.apk` gerado e copiado para `dist/hotel-vespera-v0.2.0-alpha.apk` (7.370.166 bytes, SHA-256 `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578`) |
+| `aapt2 dump badging` / `xmltree --file AndroidManifest.xml` | `com.hotelvespera.game`, versionCode 2, versionName `0.2.0-alpha`, minSdk 26, targetSdk 35, `extractNativeLibs=true`, `screenOrientation=6`, `native-code: arm64-v8a`; 9 WAV no APK |
+| `apksigner verify --verbose` (Java 17) / `zipalign -c -v 4` / `unzip -l` | assinatura v2 (1 signer) verificada; `Verification successful`; `lib/arm64-v8a/libSDL2.so`, `libmain.so`, `classes.dex` e 9 WAV + assets presentes |
+| Autotest desktop (mesmo código C++/SDL2) | 17/17 alvos, exit 0, **70/70 verificações**, 16 capturas (ver [`TESTES.md`](TESTES.md)) |
+
+**Ainda não validado em aparelho (marcador — a preencher após o teste no aparelho):**
+instalação/abertura do APK v0.2.0-alpha, modais e leitor, áudio real, sensibilidade do arrasto,
+toggles de efeitos, “Manter tela acesa no plantão” (`FLAG_KEEP_SCREEN_ON` via JNI), segundo
+plano/retomada, rotação/recriação de contexto EGL e desempenho. Sem push, tag ou Release no
+GitHub antes da confirmação do titular.
+
 ## 5. Instalação manual
 
 - **No aparelho:** transfira o APK (ex.: Downloads), toque nele e autorize “instalar de fontes
   desconhecidas” para o app usado. Requer Android 8.0+ ARM64.
-- **Via PC:** `adb install -r hotel-vespera-v0.1.0-alpha.apk`.
+- **Via PC:** `adb install -r hotel-vespera-v0.2.0-alpha.apk` (a v0.1.0 publicada permanece
+  disponível na Release `v0.1.0-alpha`).
 - **Desinstalar:** Configurações → Apps → Hotel Véspera → Desinstalar. O save fica no
   armazenamento privado do app e é removido junto; para preservá-lo, não desinstale antes de
   atualizações futuras assinadas com a mesma chave.

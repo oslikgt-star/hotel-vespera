@@ -3,7 +3,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <utility>
 #include <sys/stat.h>
+#ifdef HOTEL_ANDROID_APP
+#include <SDL_system.h>
+#include <jni.h>
+#endif
 
 namespace hotel {
 
@@ -15,7 +21,56 @@ Rect sliderTrackRect(const Rect& row) {
   return Rect{row.x + 320.0f, row.y + row.h * 0.5f - 4.0f, row.w - 430.0f, 8.0f};
 }
 
+int sliderMin(const std::string& id) { return id == "settings.drag" ? 40 : 0; }
+int sliderMax(const std::string& id) { return id == "settings.drag" ? 200 : 100; }
+
+float sliderFraction(const std::string& id, int value) {
+  const float lo = static_cast<float>(sliderMin(id));
+  const float hi = static_cast<float>(sliderMax(id));
+  return clampf((static_cast<float>(value) - lo) / std::max(1.0f, hi - lo), 0.0f, 1.0f);
+}
+
+int sliderValueFromFraction(const std::string& id, float t) {
+  const int lo = sliderMin(id);
+  const int hi = sliderMax(id);
+  return clampi(lo + static_cast<int>(std::lround(clampf(t, 0.0f, 1.0f) * static_cast<float>(hi - lo))), lo, hi);
+}
+
+// All text below is reused verbatim from v0.1.0's modals: no new narrative facts.
+std::vector<DocumentPage> guestBookPages() {
+  return {
+      {"REGISTRO DA RECEPÇÃO · 1998", "Livro de Hóspedes",
+       "Você abre o livro de hóspedes. As páginas estão em branco — sem nome, data ou assinatura. Só o cheiro de tinta "
+       "fresca.",
+       "“Bem-vindo de volta, senhor. Seu quarto continua reservado.”", "Bilhete de boas-vindas", true},
+      {"REGISTRO DA RECEPÇÃO · PÁGINA 2", "Folha em branco",
+       "As páginas estão em branco — sem nome, data ou assinatura. Só o cheiro de tinta fresca.",
+       "(Prévia da v0.2.0 Alpha — o livro de hóspedes será usado para registrar hóspedes e pistas nas próximas versões.)",
+       "", false},
+  };
+}
+
+std::vector<DocumentPage> phoneHistoryPages() {
+  const std::string line1 =
+      "O telefone de disco permanece mudo. Ainda assim, o fone está fora do gancho — e você juraria ter ouvido alguém "
+      "respirar do outro lado da linha.";
+  const std::string line2 = "A linha apenas estala. Do outro lado, silêncio — até que algo respira.";
+  const std::string note = "(Prévia da v0.2.0 Alpha — ligações e eventos do telefone entram na v0.5.0.)";
+  return {
+      {"LINHA INTERNA · RECEPÇÃO", "Telefone", line1, line2, "Registro da linha", false},
+      {"HISTÓRICO DA LINHA · 1", "Fone fora do gancho", line2, note, "", false},
+      {"HISTÓRICO DA LINHA · 2", "Do outro lado", "A linha apenas estala. Do outro lado, silêncio — até que algo respira.",
+       line1, "Registro da linha", false},
+      {"HISTÓRICO DA LINHA · 3", "Linha muda",
+       "O telefone de disco permanece mudo. Ainda assim, o fone está fora do gancho — e você juraria ter ouvido alguém "
+       "respirar do outro lado da linha.",
+       note, "", false},
+  };
+}
+
 }  // namespace
+
+const Rect Game::kReaderPanel{224.0f, 104.0f, 832.0f, 508.0f};
 
 Game::~Game() { shutdown(); }
 
@@ -78,6 +133,9 @@ bool Game::init(const std::string& assetsDir, const std::string& saveDir) {
   audio_.init();
   audio_.loadAll();
   applySettings(true);
+  player_.setDragSensitivity(settings_.drag / 100.0f);
+  reader_.setPages(guestBookPages());
+  applyKeepAwake();
 
   const bool serifOk = fontSerif_.load("fonts/NotoSerif-Bold.bmp", "fonts/NotoSerif-Bold.fnt", "serif");
   const bool bodyOk = fontBody_.load("fonts/OpenSans-Regular.bmp", "fonts/OpenSans-Regular.fnt", "body");
@@ -120,6 +178,7 @@ bool Game::init(const std::string& assetsDir, const std::string& saveDir) {
 }
 
 void Game::shutdown() {
+  applyKeepAwake(true);  // release screensaver/flag before SDL_Quit
   if (screen_ == Screen::Office) {
     save_.data().officePan = player_.pan();
     settings_ = save_.data().settings;
@@ -150,10 +209,20 @@ void Game::shutdown() {
   if (SDL_WasInit(SDL_INIT_VIDEO)) SDL_Quit();
 }
 
+bool Game::postFxVignetteEnabled() const {
+  // "Baixo" takes precedence and switches both effects off regardless of the
+  // independent vignette/grain toggles.
+  return settings_.quality > 0 && settings_.vignette != 0;
+}
+
+bool Game::postFxGrainEnabled() const { return settings_.quality > 0 && settings_.grain != 0; }
+
 void Game::applySettings(bool force) {
   settings_.sanitize();
   audio_.setVolumes(settings_.master, settings_.ambience, settings_.sfx);
   appliedQuality_ = settings_.quality;
+  player_.setDragSensitivity(settings_.drag / 100.0f);
+  applyKeepAwake();
 #ifndef HOTEL_ANDROID_APP
   if (window_ && (force || appliedFullscreen_ != settings_.fullscreen)) {
     appliedFullscreen_ = settings_.fullscreen;
@@ -165,6 +234,69 @@ void Game::applySettings(bool force) {
   (void)force;
   appliedFullscreen_ = true;
 #endif
+}
+
+void Game::applyKeepAwake(bool forceOff) {
+  const bool desired = !forceOff && settings_.keepAwake != 0 && screen_ == Screen::Office;
+  if (desired == keepAwakeActive_) return;
+  keepAwakeActive_ = desired;
+#ifdef HOTEL_ANDROID_APP
+  JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+  if (!env) {
+    SDL_Log("HOTEL: JNI indisponivel para keepAwake");
+    return;
+  }
+  jobject activity = static_cast<jobject>(SDL_AndroidGetActivity());
+  if (!activity) {
+    SDL_Log("HOTEL: atividade Android indisponivel para keepAwake");
+    return;
+  }
+  jclass cls = env->GetObjectClass(activity);
+  if (!cls) {
+    SDL_Log("HOTEL: falha ao obter classe de HotelActivity: %s", SDL_GetError());
+    env->ExceptionClear();
+    env->DeleteLocalRef(activity);
+    return;
+  }
+  jmethodID mid = env->GetMethodID(cls, "setVesperaKeepScreenOn", "(Z)V");
+  if (!mid) {
+    SDL_Log("HOTEL: metodo setVesperaKeepScreenOn ausente");
+    env->ExceptionClear();
+  } else {
+    env->CallVoidMethod(activity, mid, desired ? JNI_TRUE : JNI_FALSE);
+    if (env->ExceptionCheck()) {
+      SDL_Log("HOTEL: excecao JNI ao aplicar FLAG_KEEP_SCREEN_ON");
+      env->ExceptionClear();
+    }
+  }
+  env->DeleteLocalRef(cls);
+  env->DeleteLocalRef(activity);
+#else
+  if (desired) {
+    SDL_DisableScreenSaver();
+  } else {
+    SDL_EnableScreenSaver();
+  }
+#endif
+}
+
+float Game::modalEase() const {
+  const float t = clampf(modalAnim_, 0.0f, 1.0f);
+  return 1.0f - std::pow(1.0f - t, 3.0f);  // easeOutCubic
+}
+
+Rect Game::modalTransformRect(const Rect& r) const {
+  const float e = modalEase();
+  const float scale = 0.965f + 0.035f * e;
+  const float dy = (1.0f - e) * 18.0f;
+  const float cx = kLogicalWidth * 0.5f;
+  const float cy = kLogicalHeight * 0.5f;
+  return Rect{cx + (r.x - cx) * scale, cy + (r.y - cy) * scale + dy, r.w * scale, r.h * scale};
+}
+
+Color Game::modalFade(const Color& c) const {
+  const float a = modalEase();
+  return rgba(c.r, c.g, c.b, static_cast<Uint8>(std::lround(c.a * a)));
 }
 
 void Game::persist() {
@@ -200,6 +332,10 @@ void Game::goTitle() {
   pressedButtonId_.clear();
   activeSliderId_.clear();
   hoveredId_.clear();
+  readerDrag_ = false;
+  closingModal_ = Modal::None;
+  closingModalAnim_ = 0.0f;
+  applyKeepAwake();
   fade_ = 0.35f;
   audio_.playAmbience("amb_title");
   rebuildButtons();
@@ -258,6 +394,10 @@ void Game::enterOffice(bool resume) {
   pressedButtonId_.clear();
   activeSliderId_.clear();
   hoveredId_.clear();
+  readerDrag_ = false;
+  closingModal_ = Modal::None;
+  closingModalAnim_ = 0.0f;
+  applyKeepAwake();
   fade_ = 0.4f;
   audio_.playAmbience("amb_office");
   rebuildButtons();
@@ -293,19 +433,30 @@ void Game::openModal(Modal modal) {
   toastTimer_ = 0.0f;
   toastText_.clear();
   if (screen_ != Screen::Office || modal_ != Modal::None) return;
+  if (modal == Modal::Phone) reader_.setPages(phoneHistoryPages());
+  else if (modal == Modal::GuestBook) reader_.setPages(guestBookPages());
+  if (modal == Modal::Phone || modal == Modal::GuestBook) reader_.reset();
   modal_ = modal;
+  modalAnim_ = 0.0f;
+  closingModal_ = Modal::None;
+  closingModalAnim_ = 0.0f;
   pressedButtonId_.clear();
   activeSliderId_.clear();
   pointerDown_ = false;
   panningScene_ = false;
+  readerDrag_ = false;
   hoveredId_.clear();
   rebuildButtons();
 }
 
 void Game::closeModal() {
+  closingModal_ = modal_;
+  closingModalAnim_ = 1.0f;
   modal_ = Modal::None;
+  modalAnim_ = 1.0f;
   pressedButtonId_.clear();
   activeSliderId_.clear();
+  readerDrag_ = false;
   hoveredId_.clear();
   rebuildButtons();
 }
@@ -343,6 +494,16 @@ void Game::onButtonClicked(const std::string& id) {
     persist();
     rebuildButtons();
     showToast("Qualidade gráfica: Alto.");
+  } else if (id == "settings.vignette" || id == "settings.grain" || id == "settings.keepAwake") {
+    if (id == "settings.vignette") settings_.vignette = settings_.vignette ? 0 : 1;
+    else if (id == "settings.grain") settings_.grain = settings_.grain ? 0 : 1;
+    else settings_.keepAwake = settings_.keepAwake ? 0 : 1;
+    applySettings(false);
+    persist();
+    rebuildButtons();
+    if (settings_.quality == 0 && id != "settings.keepAwake") {
+      showToast("Qualidade “Baixo” mantém vinheta e granulação desligadas.");
+    }
   } else if (id == "settings.fullscreen") {
 #ifndef HOTEL_ANDROID_APP
     settings_.fullscreen = !settings_.fullscreen;
@@ -370,6 +531,12 @@ void Game::onButtonClicked(const std::string& id) {
     openModal(Modal::Monitor);
     audio_.playSound("monitor_on", 0.7f);
     audio_.playSound("static_burst", 0.35f);
+  } else if (id == "modal.reader.prev" || id == "modal.reader.next") {
+    const bool changed = (id == "modal.reader.next") ? reader_.next() : reader_.prev();
+    if (changed) {
+      audio_.playSound("paper_open", 0.65f);
+      rebuildButtons();
+    }
   } else if (id == "modal.close") {
     closeModal();
     audio_.playSound("ui_back", 0.7f);
@@ -428,12 +595,19 @@ void Game::handleEvent(const SDL_Event& e) {
         persist();
       }
       break;
+    case SDL_APP_DIDENTERFOREGROUND:
+      applyKeepAwake();
+      break;
     case SDL_RENDER_DEVICE_RESET:
     case SDL_RENDER_TARGETS_RESET:
       reloadGraphicsResources();
       break;
     case SDL_KEYDOWN: {
       const SDL_Keycode key = e.key.keysym.sym;
+      if ((modal_ == Modal::Phone || modal_ == Modal::GuestBook) && reader_.handleKey(key)) {
+        audio_.playSound("paper_open", 0.6f);
+        break;
+      }
       if (key == SDLK_ESCAPE || key == SDLK_AC_BACK) {
         handleBack();
       } else if (key == SDLK_F11) {
@@ -517,26 +691,25 @@ void Game::setSliderFromX(const std::string& id, float x) {
   if (!b) return;
   const Rect track = sliderTrackRect(b->rect);
   const float t = clampf((x - track.x) / std::max(1.0f, track.w), 0.0f, 1.0f);
-  const int value = clampi(static_cast<int>(std::lround(t * 100.0f)), 0, 100);
+  const int value = sliderValueFromFraction(id, t);
   if (id == "settings.master") settings_.master = value;
   else if (id == "settings.ambience") settings_.ambience = value;
   else if (id == "settings.sfx") settings_.sfx = value;
+  else if (id == "settings.drag") settings_.drag = value;
   applySettings(false);
   b->value = value;
   markSaveDirty();
 }
 
 void Game::pointerDown(float x, float y, bool fromTouch) {
-  if (!fromTouch && screen_ == Screen::Office && modal_ != Modal::None) {
-    // Mouse hover is irrelevant while a modal is open, but pointer presses on
-    // modal buttons still work below.
-  }
   pointerDown_ = true;
   pointerFromTouch_ = fromTouch;
   downX_ = lastX_ = x;
   downY_ = lastY_ = y;
   dragDistance_ = 0.0f;
   panningScene_ = false;
+  readerDrag_ = false;
+  readerDragDx_ = 0.0f;
 
   const int idx = buttonIndexAt(x, y);
   if (idx >= 0) {
@@ -550,10 +723,24 @@ void Game::pointerDown(float x, float y, bool fromTouch) {
     if (b.kind == ButtonKind::Slider) {
       activeSliderId_ = b.id;
       setSliderFromX(b.id, x);
-    } else if (b.kind != ButtonKind::Hotspot && b.kind != ButtonKind::Choice) {
-      audio_.playSound(b.kind == ButtonKind::Arrow || b.kind == ButtonKind::Ghost ? "ui_back" : "ui_click", 0.8f);
+      audio_.playSound(fromTouch ? "ui_press" : "ui_click", 0.55f);
     } else {
-      audio_.playSound("ui_click", 0.8f);
+      // Pressed state + feedback sound already on pointer-down; the action
+      // itself only fires on pointer-up inside the same button.
+      const char* clip = (b.kind == ButtonKind::Arrow || b.kind == ButtonKind::Ghost) ? "ui_back" :
+                         (fromTouch ? "ui_press" : "ui_click");
+      audio_.playSound(clip, b.kind == ButtonKind::Hotspot ? 0.8f : 0.7f);
+    }
+    return;
+  }
+  if (screen_ == Screen::Office && modal_ != Modal::None) {
+    // Horizontal drag flips pages in a document reader (guest book / phone).
+    if ((modal_ == Modal::Phone || modal_ == Modal::GuestBook) && kReaderPanel.contains(x, y)) {
+      readerDrag_ = true;
+      readerDownX_ = x;
+      readerDownY_ = y;
+      pressedButtonId_.clear();
+      hoveredId_.clear();
     }
     return;
   }
@@ -583,6 +770,10 @@ void Game::pointerMove(float x, float y) {
     setSliderFromX(activeSliderId_, x);
     return;
   }
+  if (readerDrag_) {
+    readerDragDx_ = x - readerDownX_;
+    return;
+  }
   if (panningScene_) {
     dragDistance_ += step;
     player_.dragTo(x);
@@ -590,19 +781,31 @@ void Game::pointerMove(float x, float y) {
     return;
   }
   if (!pressedButtonId_.empty()) {
-    if (pressedButtonId_ == activeSliderId_) return;
+    hoveredId_ = (buttonIndexAt(x, y) == buttonIndexAt(downX_, downY_)) ? pressedButtonId_ : std::string();
   }
 }
 
 void Game::pointerUp(float x, float y) {
   if (!pointerDown_) return;
   pointerDown_ = false;
+  if (pointerFromTouch_) hoveredId_.clear();
 
   if (!activeSliderId_.empty()) {
     activeSliderId_.clear();
     pressedButtonId_.clear();
     panningScene_ = false;
     persist();
+    return;
+  }
+  if (readerDrag_) {
+    readerDrag_ = false;
+    const bool mostlyHorizontal = std::fabs(readerDragDx_) > std::fabs(y - readerDownY_);
+    if (mostlyHorizontal && std::fabs(readerDragDx_) >= 60.0f) {
+      const bool changed = (readerDragDx_ < 0.0f) ? reader_.next() : reader_.prev();
+      if (changed) audio_.playSound("paper_open", 0.65f);
+      rebuildButtons();
+    }
+    readerDragDx_ = 0.0f;
     return;
   }
   if (panningScene_) {
@@ -648,26 +851,34 @@ void Game::rebuildButtons() {
     addButton("title.settings", "Configurações", Rect{88.0f, 528.0f, 360.0f, 52.0f}, ButtonKind::Secondary);
     addButton("title.about", "Sobre", Rect{88.0f, 588.0f, 360.0f, 52.0f}, ButtonKind::Secondary);
   } else if (screen_ == Screen::Settings) {
-    addButton("settings.master", "Volume geral", Rect{112.0f, 160.0f, 1056.0f, 64.0f}, ButtonKind::Slider, true, false,
+    addButton("settings.master", "Volume geral", Rect{112.0f, 146.0f, 1056.0f, 46.0f}, ButtonKind::Slider, true, false,
               settings_.master);
-    addButton("settings.ambience", "Volume ambiente", Rect{112.0f, 224.0f, 1056.0f, 64.0f}, ButtonKind::Slider, true, false,
+    addButton("settings.ambience", "Volume ambiente", Rect{112.0f, 196.0f, 1056.0f, 46.0f}, ButtonKind::Slider, true, false,
               settings_.ambience);
-    addButton("settings.sfx", "Volume efeitos", Rect{112.0f, 288.0f, 1056.0f, 64.0f}, ButtonKind::Slider, true, false,
+    addButton("settings.sfx", "Volume efeitos", Rect{112.0f, 246.0f, 1056.0f, 46.0f}, ButtonKind::Slider, true, false,
               settings_.sfx);
-    addButton("settings.quality.low", "Baixo", Rect{836.0f, 378.0f, 154.0f, 50.0f}, ButtonKind::Choice, true,
+    addButton("settings.drag", "Sensibilidade do arrasto", Rect{112.0f, 296.0f, 1056.0f, 46.0f}, ButtonKind::Slider, true,
+              false, settings_.drag);
+    addButton("settings.quality.low", "Baixo", Rect{836.0f, 360.0f, 154.0f, 42.0f}, ButtonKind::Choice, true,
               settings_.quality == 0);
-    addButton("settings.quality.high", "Alto", Rect{1000.0f, 378.0f, 154.0f, 50.0f}, ButtonKind::Choice, true,
+    addButton("settings.quality.high", "Alto", Rect{1000.0f, 360.0f, 154.0f, 42.0f}, ButtonKind::Choice, true,
               settings_.quality == 1);
+    addButton("settings.vignette", settings_.vignette ? "Ligada" : "Desligada", Rect{1000.0f, 418.0f, 154.0f, 42.0f},
+              ButtonKind::Toggle, true, settings_.vignette != 0);
+    addButton("settings.grain", settings_.grain ? "Ligada" : "Desligada", Rect{1000.0f, 464.0f, 154.0f, 42.0f},
+              ButtonKind::Toggle, true, settings_.grain != 0);
+    addButton("settings.keepAwake", settings_.keepAwake ? "Ligada" : "Desligada", Rect{1000.0f, 510.0f, 154.0f, 42.0f},
+              ButtonKind::Toggle, true, settings_.keepAwake != 0);
 #ifdef HOTEL_ANDROID_APP
     const bool fsEnabled = false;
 #else
     const bool fsEnabled = true;
 #endif
     const bool fs = fullscreenEffective();
-    addButton("settings.fullscreen", fs ? "Ativada" : "Desativada", Rect{988.0f, 445.0f, 170.0f, 50.0f}, ButtonKind::Choice,
-              fsEnabled, fs);
-    addButton("settings.defaults", "Restaurar padrões", Rect{88.0f, 622.0f, 330.0f, 54.0f}, ButtonKind::Ghost);
-    addButton("settings.back", "Voltar", Rect{948.0f, 622.0f, 244.0f, 54.0f}, ButtonKind::Primary);
+    addButton("settings.fullscreen", fs ? "Ativada" : "Desativada", Rect{1000.0f, 556.0f, 154.0f, 42.0f},
+              ButtonKind::Choice, fsEnabled, fs);
+    addButton("settings.defaults", "Restaurar padrões", Rect{88.0f, 638.0f, 330.0f, 48.0f}, ButtonKind::Ghost);
+    addButton("settings.back", "Voltar", Rect{948.0f, 638.0f, 244.0f, 48.0f}, ButtonKind::Primary);
   } else if (screen_ == Screen::About) {
     addButton("about.back", "Voltar", Rect{88.0f, 640.0f, 252.0f, 52.0f}, ButtonKind::Secondary);
   } else if (screen_ == Screen::Office) {
@@ -682,11 +893,17 @@ void Game::rebuildButtons() {
         addButton(h.id, h.label, r, ButtonKind::Hotspot, r.x + r.w > 0.0f && r.x < kLogicalWidth);
       }
     } else if (modal_ == Modal::Phone || modal_ == Modal::GuestBook || modal_ == Modal::Monitor) {
+      if (modal_ == Modal::Phone || modal_ == Modal::GuestBook) {
+        addButton("modal.reader.prev", "< Anterior", Rect{250.0f, 628.0f, 190.0f, 46.0f}, ButtonKind::Arrow,
+                  reader_.canPrev());
+        addButton("modal.reader.next", "Próxima >", Rect{840.0f, 628.0f, 190.0f, 46.0f}, ButtonKind::Arrow,
+                  reader_.canNext());
+      }
       std::string label = "Fechar";
       if (modal_ == Modal::Phone) label = "Desligar";
       else if (modal_ == Modal::GuestBook) label = "Fechar livro";
       else if (modal_ == Modal::Monitor) label = "Desligar monitor";
-      addButton("modal.close", label, Rect{752.0f, 546.0f, 228.0f, 46.0f}, ButtonKind::Primary);
+      addButton("modal.close", label, Rect{470.0f, 628.0f, 340.0f, 46.0f}, ButtonKind::Primary);
     } else if (modal_ == Modal::Pause) {
       addButton("modal.pause.continue", "Continuar no escritório", Rect{390.0f, 386.0f, 500.0f, 50.0f}, ButtonKind::Primary);
       addButton("modal.pause.exit", "Salvar e voltar ao título", Rect{390.0f, 448.0f, 500.0f, 50.0f},
@@ -733,9 +950,9 @@ float Game::paragraphHeight(Font& font, const std::string& text, float scale, fl
 // ===========================================================================
 
 void Game::drawPostFx(float vignette, float grain) {
-  if (settings_.quality <= 0) return;
-  gfx_.drawVignette(vignette);
-  if (grain > 0.0f) gfx_.drawGrain(grain, time_ * 18.0f, false);
+  if (settings_.quality <= 0) return;  // "Baixo" tem precedência sobre os dois toggles
+  if (postFxVignetteEnabled()) gfx_.drawVignette(vignette);
+  if (postFxGrainEnabled() && grain > 0.0f) gfx_.drawGrain(grain, time_ * 18.0f, false);
 }
 
 void Game::drawButton(const UIButton& b) {
@@ -743,30 +960,35 @@ void Game::drawButton(const UIButton& b) {
     drawHotspot(b);
     return;
   }
-  const Rect r = b.rect;
+  const bool inModal = b.id.rfind("modal.", 0) == 0 && modal_ != Modal::None;
+  Rect r = inModal ? modalTransformRect(b.rect) : b.rect;
   const bool hovered = hoveredId_ == b.id;
   const bool pressed = pressedButtonId_ == b.id && pointerDown_;
   const bool sliderActive = activeSliderId_ == b.id;
+  if (pressed && b.enabled && b.kind != ButtonKind::Slider) r = r.offset(1.5f, 2.5f);
+  auto mc = [&](const Color& c) { return inModal ? modalFade(c) : c; };
 
   if (b.kind == ButtonKind::Slider) {
     const Rect track = sliderTrackRect(r);
-    if (hovered || sliderActive) gfx_.fillRect(r, rgba(255, 255, 255, 9));
+    if (hovered || sliderActive) gfx_.fillRect(r, mc(rgba(255, 255, 255, 11)));
+    if (pressed) gfx_.drawRect(r, mc(withAlpha(palette::GoldBright, 75)), 1.0f);
     const Color labelColor = b.enabled ? palette::Cream : palette::CreamDim;
-    drawTextVC(fontSemi_, b.label, r.x + 18.0f, r.y + r.h * 0.5f, 0.5f, labelColor, TextAlign::Left, false);
-    gfx_.fillRect(track, rgba(255, 255, 255, 34));
-    const float t = clampf(static_cast<float>(b.value) / 100.0f, 0.0f, 1.0f);
-    gfx_.fillRect(Rect{track.x, track.y, track.w * t, track.h}, palette::Gold);
+    drawTextVC(fontSemi_, b.label, r.x + 18.0f, r.y + r.h * 0.5f, 0.44f, mc(labelColor), TextAlign::Left, false);
+    gfx_.fillRect(track, mc(rgba(255, 255, 255, 34)));
+    const float t = sliderFraction(b.id, b.value);
+    gfx_.fillRect(Rect{track.x, track.y, track.w * t, track.h}, mc(palette::Gold));
     const float hx = track.x + track.w * t;
     const Color handle = sliderActive ? palette::GoldBright : (hovered ? palette::GoldBright : palette::Gold);
-    const Rect handleRect{hx - 11.0f, track.y + track.h * 0.5f - 16.0f, 22.0f, 32.0f};
-    gfx_.fillRect(handleRect.offset(2.0f, 3.0f), rgba(0, 0, 0, 120));
-    gfx_.fillRect(handleRect, handle);
-    gfx_.drawRect(handleRect, rgba(40, 24, 12, 180), 1.0f);
-    gfx_.fillRect(Rect{hx - 1.0f, handleRect.y + 7.0f, 2.0f, 18.0f}, rgba(40, 24, 12, 130));
-    gfx_.fillRect(Rect{track.x - 0.0f, track.y - 10.0f, 1.0f, 28.0f}, withAlpha(palette::Gold, 70));
-    gfx_.fillRect(Rect{track.x + track.w - 1.0f, track.y - 10.0f, 1.0f, 28.0f}, withAlpha(palette::Gold, 70));
+    const Rect handleRect{hx - 11.0f, track.y + track.h * 0.5f - 15.0f, 22.0f, 30.0f};
+    gfx_.fillRect(handleRect.offset(2.0f, 3.0f), mc(rgba(0, 0, 0, 120)));
+    gfx_.fillRect(handleRect, mc(handle));
+    if (pressed || sliderActive) gfx_.drawRect(handleRect.inset(-2.0f), mc(withAlpha(palette::GoldBright, 160)), 1.5f);
+    gfx_.drawRect(handleRect, mc(rgba(40, 24, 12, 180)), 1.0f);
+    gfx_.fillRect(Rect{hx - 1.0f, handleRect.y + 6.0f, 2.0f, 18.0f}, mc(rgba(40, 24, 12, 130)));
+    gfx_.fillRect(Rect{track.x, track.y - 9.0f, 1.0f, 26.0f}, mc(withAlpha(palette::Gold, 70)));
+    gfx_.fillRect(Rect{track.x + track.w - 1.0f, track.y - 9.0f, 1.0f, 26.0f}, mc(withAlpha(palette::Gold, 70)));
     const std::string pct = std::to_string(b.value) + "%";
-    drawTextVC(fontSemi_, pct, r.x + r.w - 18.0f, r.y + r.h * 0.5f, 0.46f, palette::Gold, TextAlign::Right, false);
+    drawTextVC(fontSemi_, pct, r.x + r.w - 18.0f, r.y + r.h * 0.5f, 0.42f, mc(palette::Gold), TextAlign::Right, false);
     return;
   }
 
@@ -778,22 +1000,22 @@ void Game::drawButton(const UIButton& b) {
       fill = rgb(196, 148, 74);
       text = palette::Ink;
     }
-    gfx_.fillRect(r.offset(3.0f, 4.0f), rgba(0, 0, 0, 110));
+    gfx_.fillRect(r.offset(3.0f, 4.0f), mc(rgba(0, 0, 0, 110)));
     if (!b.enabled) {
-      gfx_.fillRect(r, rgba(70, 62, 54, 200));
-      gfx_.drawRect(r, rgba(140, 126, 108, 110), 1.0f);
-      drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, rgba(180, 170, 154, 140),
+      gfx_.fillRect(r, mc(rgba(70, 62, 54, 200)));
+      gfx_.drawRect(r, mc(rgba(140, 126, 108, 110)), 1.0f);
+      drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, mc(rgba(180, 170, 154, 140)),
                  TextAlign::Center);
       return;
     }
-    gfx_.fillRect(r, fill);
-    gfx_.drawRect(r, withAlpha(palette::GoldBright, 190), 1.0f);
-    gfx_.fillRect(Rect{r.x + 3.0f, r.y + 3.0f, r.w - 6.0f, 2.0f}, rgba(255, 245, 215, 90));
-    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, text, TextAlign::Center);
+    gfx_.fillRect(r, mc(fill));
+    gfx_.drawRect(r, mc(hovered ? palette::Cream : withAlpha(palette::GoldBright, 190)), hovered ? 2.0f : 1.0f);
+    gfx_.fillRect(Rect{r.x + 3.0f, r.y + 3.0f, r.w - 6.0f, 2.0f}, mc(rgba(255, 245, 215, 90)));
+    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, mc(text), TextAlign::Center);
     return;
   }
 
-  if (b.kind == ButtonKind::Choice) {
+  if (b.kind == ButtonKind::Choice || b.kind == ButtonKind::Toggle) {
     Color fill = rgba(10, 8, 9, 225);
     Color border = withAlpha(palette::Gold, 110);
     Color text = palette::Cream;
@@ -809,13 +1031,23 @@ void Game::drawButton(const UIButton& b) {
     } else if (hovered && !b.active) {
       fill = rgba(54, 34, 24, 235);
       border = palette::GoldBright;
+      text = palette::GoldBright;
     } else if (pressed) {
       fill = b.active ? palette::GoldBright : rgba(82, 54, 32, 240);
     }
-    if (b.enabled || b.active) gfx_.fillRect(r.offset(2.0f, 3.0f), rgba(0, 0, 0, 90));
-    gfx_.fillRect(r, fill);
-    gfx_.drawRect(r, border, 1.5f);
-    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.44f, text, TextAlign::Center);
+    if (b.enabled || b.active) gfx_.fillRect(r.offset(2.0f, 3.0f), mc(rgba(0, 0, 0, 90)));
+    gfx_.fillRect(r, mc(fill));
+    if (hovered && b.enabled) gfx_.drawRect(r.inset(-2.0f), mc(withAlpha(palette::GoldBright, 120)), 1.0f);
+    gfx_.drawRect(r, mc(border), 1.5f);
+    if (b.kind == ButtonKind::Toggle) {
+      // Small on/off pip on the left of the state word.
+      const Rect pip{r.x + 14.0f, r.y + r.h * 0.5f - 6.0f, 12.0f, 12.0f};
+      gfx_.fillRect(pip, mc(b.active ? palette::Cream : rgba(120, 106, 90, 160)));
+      gfx_.drawRect(pip, mc(b.active ? palette::Ink : withAlpha(palette::Gold, 90)), 1.0f);
+      drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f + 8.0f, r.y + r.h * 0.5f, 0.40f, mc(text), TextAlign::Center);
+    } else {
+      drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.44f, mc(text), TextAlign::Center);
+    }
     return;
   }
 
@@ -834,9 +1066,9 @@ void Game::drawButton(const UIButton& b) {
       fill = rgba(78, 52, 30, 215);
       text = palette::GoldBright;
     }
-    gfx_.fillRect(r, fill);
-    gfx_.drawRect(r, border, 1.0f);
-    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.44f, text, TextAlign::Center);
+    gfx_.fillRect(r, mc(fill));
+    gfx_.drawRect(r, mc(hovered ? palette::GoldBright : border), hovered ? 1.5f : 1.0f);
+    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.44f, mc(text), TextAlign::Center);
     return;
   }
 
@@ -856,10 +1088,11 @@ void Game::drawButton(const UIButton& b) {
       border = rgba(140, 126, 108, 60);
       text = rgba(160, 148, 128, 100);
     }
-    gfx_.fillRect(r.offset(2.0f, 3.0f), rgba(0, 0, 0, 100));
-    gfx_.fillRect(r, fill);
-    gfx_.drawRect(r, border, 1.5f);
-    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f + 1.0f, 0.72f, text, TextAlign::Center);
+    gfx_.fillRect(r.offset(2.0f, 3.0f), mc(rgba(0, 0, 0, 100)));
+    gfx_.fillRect(r, mc(fill));
+    gfx_.drawRect(r, mc(border), 1.5f);
+    drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f + 1.0f,
+               b.label.size() <= 2 ? 0.72f : 0.40f, mc(text), TextAlign::Center);
     return;
   }
 
@@ -879,11 +1112,11 @@ void Game::drawButton(const UIButton& b) {
     fill = rgba(84, 56, 32, 240);
     text = palette::GoldBright;
   }
-  gfx_.fillRect(r.offset(3.0f, 4.0f), rgba(0, 0, 0, 105));
-  gfx_.fillRect(r, fill);
-  gfx_.drawRect(r, border, 1.5f);
-  gfx_.drawRect(r.inset(5.0f), withAlpha(border, b.enabled ? 50 : 25), 1.0f);
-  drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, text, TextAlign::Center);
+  gfx_.fillRect(r.offset(3.0f, 4.0f), mc(rgba(0, 0, 0, 105)));
+  gfx_.fillRect(r, mc(fill));
+  gfx_.drawRect(r, mc(hovered ? palette::GoldBright : border), hovered ? 2.0f : 1.5f);
+  gfx_.drawRect(r.inset(5.0f), mc(withAlpha(border, b.enabled ? 50 : 25)), 1.0f);
+  drawTextVC(fontSemi_, b.label, r.x + r.w * 0.5f, r.y + r.h * 0.5f, 0.48f, mc(text), TextAlign::Center);
 }
 
 void Game::drawHotspot(const UIButton& b) {
@@ -892,10 +1125,12 @@ void Game::drawHotspot(const UIButton& b) {
   const float pulse = 0.5f + 0.5f * std::sin(time_ * 2.5f + phase);
   const bool hovered = hoveredId_ == b.id;
   const bool pressed = pressedButtonId_ == b.id && pointerDown_;
-  const int alpha = b.enabled ? static_cast<int>(85 + pulse * 85 + (hovered ? 55 : 0)) : 55;
+  const int alpha = b.enabled ? static_cast<int>(85 + pulse * 85 + (hovered ? 55 : 0) + (pressed ? 45 : 0)) : 55;
   const Color border = withAlpha(palette::GoldBright, alpha);
-  gfx_.fillRect(r, rgba(244, 208, 138, b.enabled ? 12 + static_cast<int>(pulse * 10) + (hovered ? 16 : 0) : 6));
-  gfx_.drawRect(r, border, (hovered || pressed) ? 2.5f : 1.5f);
+  const Rect hr = pressed ? r.offset(2.0f, 3.0f) : r;
+  gfx_.fillRect(hr, rgba(244, 208, 138,
+                         b.enabled ? 12 + static_cast<int>(pulse * 10) + (hovered ? 16 : 0) + (pressed ? 26 : 0) : 6));
+  gfx_.drawRect(hr, border, (hovered || pressed) ? (pressed ? 3.0f : 2.5f) : 1.5f);
   gfx_.drawRect(r.inset(5.0f), withAlpha(palette::Gold, alpha / 3), 1.0f);
   // Corner brackets give the hotspots an old viewfinder feel.
   const float len = 16.0f;
@@ -959,7 +1194,7 @@ void Game::drawTitle() {
 
   for (const auto& b : buttons_) drawButton(b);
 
-  drawText(fontSemi_, "v0.1.0 Alpha · C++17 + SDL2 · Android", 88.0f, 662.0f, 0.34f, palette::CreamDim, TextAlign::Left, 0.0f, 4.0f, true);
+  drawText(fontSemi_, "v0.2.0 Alpha · C++17 + SDL2 · Android", 88.0f, 662.0f, 0.34f, palette::CreamDim, TextAlign::Left, 0.0f, 4.0f, true);
   drawText(fontBody_, "1924 — 1979 — 1998", 1192.0f, 668.0f, 0.36f, withAlpha(palette::Cream, 190), TextAlign::Right, 0.0f, 4.0f, true);
 }
 
@@ -974,31 +1209,29 @@ void Game::drawSettings() {
   gfx_.fillRect(Rect{10.0f, 0.0f, 2.0f, 720.0f}, withAlpha(palette::Gold, 90));
   drawPostFx(0.45f, 0.022f);
 
-  drawRibbonHeader("AJUSTES DE ÁUDIO E VÍDEO", "Configurações");
-  gfx_.drawPanel(Rect{88.0f, 148.0f, 1104.0f, 444.0f}, rgba(18, 12, 14, 238), withAlpha(palette::Gold, 120));
+  drawRibbonHeader("AJUSTES DE ÁUDIO, VÍDEO E PLANTÃO", "Configurações");
+  gfx_.drawPanel(Rect{88.0f, 132.0f, 1104.0f, 494.0f}, rgba(18, 12, 14, 238), withAlpha(palette::Gold, 120));
 
-  gfx_.fillRect(Rect{112.0f, 362.0f, 1056.0f, 1.0f}, withAlpha(palette::Gold, 55));
-  drawTextVC(fontSemi_, "Qualidade gráfica", 130.0f, 403.0f, 0.5f, palette::Cream, TextAlign::Left, false);
-  drawTextVC(fontBody_, "Vinheta e granulação de filme", 372.0f, 403.0f, 0.4f, palette::CreamDim, TextAlign::Left, false);
-  gfx_.fillRect(Rect{112.0f, 440.0f, 1056.0f, 1.0f}, withAlpha(palette::Gold, 55));
-  drawTextVC(fontSemi_, "Tela cheia", 130.0f, 470.0f, 0.5f, palette::Cream, TextAlign::Left, false);
-  {
-    const char* note = "Sempre ativa no Android";
+  gfx_.fillRect(Rect{112.0f, 348.0f, 1056.0f, 1.0f}, withAlpha(palette::Gold, 55));
+  auto row = [&](float centerY, const char* label, const char* note) {
+    drawTextVC(fontSemi_, label, 130.0f, centerY, 0.44f, palette::Cream, TextAlign::Left, false);
+    drawTextVC(fontBody_, note, 466.0f, centerY, 0.36f, palette::CreamDim, TextAlign::Left, false);
+  };
+  row(381.0f, "Qualidade gráfica", "Vinheta e granulação de filme");
+  row(439.0f, "Vinheta", "Efeito independente da granulação");
+  row(485.0f, "Granulação", "Textura de filme sutil");
+  row(531.0f, "Manter tela acesa no plantão", "Somente no escritório");
 #ifdef HOTEL_ANDROID_APP
-    drawTextVC(fontBody_, note, 372.0f, 470.0f, 0.4f, palette::CreamDim, TextAlign::Left, false);
+  row(577.0f, "Tela cheia", "Sempre ativa no Android");
 #else
-    (void)note;
-    drawTextVC(fontBody_, "Modo imersivo da janela", 372.0f, 470.0f, 0.4f, palette::CreamDim, TextAlign::Left, false);
+  row(577.0f, "Tela cheia", "Modo imersivo da janela");
 #endif
-  }
-  gfx_.fillRect(Rect{112.0f, 498.0f, 1056.0f, 1.0f}, withAlpha(palette::Gold, 55));
   drawParagraph(fontBody_,
-                "“Baixo” desativa vinheta e granulação para economizar GPU. As alterações são salvas automaticamente em "
-                "savegame.dat e aplicadas na hora.",
-                130.0f, 514.0f, 0.4f, palette::CreamDim, 1000.0f, 4.0f);
+                "“Baixo” desliga vinheta e granulação. As alterações são aplicadas na hora e salvas em savegame.dat.",
+                130.0f, 596.0f, 0.36f, palette::CreamDim, 1000.0f, 2.0f);
 
   for (const auto& b : buttons_) drawButton(b);
-  drawText(fontSemi_, "HOTEL VÉSPERA · v0.1.0 Alpha · configurações locais", 640.0f, 694.0f, 0.32f, palette::CreamDim,
+  drawText(fontSemi_, "HOTEL VÉSPERA · v0.2.0 Alpha · configurações locais", 640.0f, 694.0f, 0.32f, palette::CreamDim,
            TextAlign::Center, 0.0f, 4.0f, false);
 }
 
@@ -1014,7 +1247,7 @@ void Game::drawAbout() {
   drawPostFx(0.45f, 0.022f);
 
   drawRibbonHeader("HISTÓRIA · PERSONAGENS · CRÉDITOS", "Sobre o Hotel Véspera");
-  drawText(fontSemi_, "v0.1.0 Alpha", 1192.0f, 92.0f, 0.4f, palette::Gold, TextAlign::Right, 0.0f, 4.0f, true);
+  drawText(fontSemi_, "v0.2.0 Alpha", 1192.0f, 92.0f, 0.4f, palette::Gold, TextAlign::Right, 0.0f, 4.0f, true);
 
   // Left: canon summary + honest scope of this version.
   const Rect leftPanel{88.0f, 148.0f, 596.0f, 472.0f};
@@ -1040,11 +1273,11 @@ void Game::drawAbout() {
 
   gfx_.fillRect(Rect{tx, ty, tw, 1.0f}, withAlpha(palette::Gold, 60));
   ty += 8.0f;
-  drawText(fontSemi_, "NESTA VERSÃO (v0.1.0 ALPHA)", tx, ty, 0.34f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
+  drawText(fontSemi_, "NESTA VERSÃO (v0.2.0 ALPHA)", tx, ty, 0.34f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
   ty += 28.0f;
   const std::string scope =
-      "Tela-título, escritório provisório navegável, controles de toque, áudio, configurações e salvamento. "
-      "Câmeras, energia, lucidez, história e antagonistas entram nas próximas versões.";
+      "Feedback visual e sonoro, dicas contextuais, leitor de documentos (Livro de Hóspedes e telefone), "
+      "sensibilidade do arrasto e tela acesa no plantão. Câmeras e ciclo da noite na v0.3.0+.";
   drawParagraph(fontBody_, scope, tx, ty, bodyScale, palette::Cream, tw, gap);
   ty += paragraphHeight(fontBody_, scope, bodyScale, tw, gap) + 8.0f;
 
@@ -1090,7 +1323,7 @@ void Game::drawOfficeHud() {
   gfx_.fillRect(Rect{0.0f, 82.0f, 1280.0f, 2.0f}, withAlpha(palette::Gold, 105));
 
   drawText(fontSemi_, "HOTEL VÉSPERA", 28.0f, 11.0f, 0.44f, palette::Gold, TextAlign::Left, 0.0f, 4.0f, true);
-  drawText(fontBody_, "Escritório provisório · v0.1.0 Alpha", 28.0f, 42.0f, 0.36f, palette::CreamDim, TextAlign::Left, 0.0f, 4.0f);
+  drawText(fontBody_, "Escritório provisório · v0.2.0 Alpha", 28.0f, 42.0f, 0.36f, palette::CreamDim, TextAlign::Left, 0.0f, 4.0f);
 
   drawText(fontSerif_, night_.clockString(), 560.0f, 3.0f, 0.6f, palette::Cream, TextAlign::Center, 0.0f, 4.0f, true);
   drawText(fontSemi_, night_.nightLabel() + " · TURNO DE TESTE", 560.0f, 58.0f, 0.27f, palette::Gold, TextAlign::Center, 0.0f, 4.0f);
@@ -1107,14 +1340,27 @@ void Game::drawOfficeHud() {
 }
 
 void Game::drawOfficeHints() {
-  const std::string hint = "Arraste para explorar · Toque nos objetos para interagir";
+  std::string hint = "Arraste para explorar · Toque nos objetos para interagir";
+  Color hintColor = withAlpha(palette::Cream, 205);
+  if (panningScene_ || player_.dragging()) {
+    hint = "Arraste para explorar";
+    hintColor = palette::GoldBright;
+  } else {
+    for (const auto& h : hotspots_) {
+      if (hoveredId_ == h.id) {
+        hint = h.label + " · toque para abrir";
+        hintColor = palette::GoldBright;
+        break;
+      }
+    }
+  }
   const float scale = 0.35f;
   const float tw = fontSemi_.measureWidth(hint, scale);
   const float chipW = tw + 36.0f;
   const Rect chip{640.0f - chipW * 0.5f, 664.0f, chipW, 36.0f};
-  gfx_.fillRect(chip, rgba(8, 6, 7, 185));
-  gfx_.drawRect(chip, withAlpha(palette::Gold, 70), 1.0f);
-  drawTextVC(fontSemi_, hint, 640.0f, 682.0f, scale, withAlpha(palette::Cream, 205), TextAlign::Center);
+  gfx_.fillRect(chip, rgba(8, 6, 7, 195));
+  gfx_.drawRect(chip, withAlpha(palette::Gold, 95), 1.0f);
+  drawTextVC(fontSemi_, hint, 640.0f, 682.0f, scale, hintColor, TextAlign::Center);
 
   // Small panorama position indicator, bottom right.
   const float trackX = 1004.0f;
@@ -1128,6 +1374,33 @@ void Game::drawOfficeHints() {
   gfx_.fillRect(Rect{trackX + trackW * 0.5f - 1.0f, 690.0f, 2.0f, 7.0f}, withAlpha(palette::Gold, 150));
 }
 
+void Game::drawOfficePolish() {
+  // Discreet warm glow around the banker's desk lamp (pano x=892, y=528),
+  // plus a few slow dust motes. Pure SDL2 primitives; no new artwork.
+  const float lampX = 892.0f - player_.pan();
+  const float lampY = 528.0f;
+  if (lampX > -260.0f && lampX < kLogicalWidth + 260.0f) {
+    const float flicker = 0.92f + 0.08f * std::sin(time_ * 5.7f) + 0.03f * std::sin(time_ * 13.3f);
+    for (int i = 8; i >= 1; i--) {
+      const float t = static_cast<float>(i) / 8.0f;
+      const float rw = 66.0f + t * 210.0f;
+      const float rh = 30.0f + t * 130.0f;
+      const int a = static_cast<int>((13.0f - t * 10.0f) * flicker);
+      gfx_.fillRect(Rect{lampX - rw, lampY + 26.0f - rh, rw * 2.0f, rh * 2.0f}, rgba(255, 206, 124, a));
+    }
+    gfx_.fillRect(Rect{lampX - 20.0f, lampY + 11.0f, 40.0f, 7.0f}, rgba(255, 232, 172, 70));
+  }
+  for (int i = 0; i < 16; i++) {
+    const float seed = static_cast<float>(i) * 37.13f;
+    const float bx = 120.0f + std::fmod(seed * 19.0f, 1040.0f);
+    const float by = 130.0f + std::fmod(seed * 11.0f, 430.0f);
+    const float x = bx + std::sin(time_ * (0.22f + (i % 4) * 0.06f) + seed) * 24.0f;
+    const float y = by - std::fmod(time_ * (4.0f + (i % 3) * 2.0f) + seed * 3.0f, 140.0f) + 70.0f;
+    const int a = static_cast<int>(18.0f + 18.0f * (0.5f + 0.5f * std::sin(time_ * 1.3f + seed)));
+    gfx_.fillRect(Rect{x, y, 2.0f, 2.0f}, rgba(246, 220, 170, a));
+  }
+}
+
 void Game::drawOffice() {
   gfx_.clear(palette::Ink);
   if (officeBg_) {
@@ -1138,6 +1411,7 @@ void Game::drawOffice() {
     gfx_.fillRect(Rect{0.0f, 500.0f, 1280.0f, 220.0f}, rgb(42, 26, 22));
     drawText(fontBody_, "office_reception.bmp não encontrado", 640.0f, 330.0f, 0.5f, palette::Cream, TextAlign::Center);
   }
+  drawOfficePolish();
   const float grain = 0.026f + 0.007f * (0.5f + 0.5f * std::sin(time_ * 3.1f));
   drawPostFx(0.48f, grain);
 
@@ -1161,102 +1435,84 @@ void Game::drawOffice() {
 // ===========================================================================
 
 void Game::drawModal() {
-  gfx_.fillRect(Rect{0.0f, 0.0f, 1280.0f, 720.0f}, rgba(4, 3, 4, 168));
-  switch (modal_) {
-    case Modal::Phone: drawModalPhone(); break;
-    case Modal::GuestBook: drawModalBook(); break;
+  const float savedAnim = modalAnim_;
+  const Modal active = (closingModal_ != Modal::None && closingModalAnim_ > 0.001f) ? closingModal_ : modal_;
+  const bool closing = active != modal_;
+  if (closing) modalAnim_ = closingModalAnim_;
+  const float ease = modalEase();
+  gfx_.fillRect(Rect{0.0f, 0.0f, 1280.0f, 720.0f}, rgba(4, 3, 4, static_cast<Uint8>(std::lround(168.0f * ease))));
+  switch (active) {
+    case Modal::Phone:
+    case Modal::GuestBook: drawReaderModal(); break;
     case Modal::Monitor: drawModalMonitor(); break;
     case Modal::Pause: drawModalPause(); break;
     default: break;
   }
+  modalAnim_ = savedAnim;
 }
 
-void Game::drawModalPhone() {
-  const Rect panel{260.0f, 116.0f, 760.0f, 492.0f};
-  gfx_.drawPanel(panel, rgba(18, 12, 14, 246), withAlpha(palette::Gold, 155));
-  drawText(fontSemi_, "LINHA INTERNA · RECEPÇÃO", 300.0f, 142.0f, 0.36f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
-  drawText(fontSerif_, "Telefone", 298.0f, 162.0f, 0.82f, palette::Cream, TextAlign::Left, 0.0f, 4.0f, true);
-  gfx_.fillRect(Rect{300.0f, 242.0f, 680.0f, 1.0f}, withAlpha(palette::Gold, 80));
-
-  const std::string body =
-      "O telefone de disco permanece mudo. Ainda assim, o fone está fora do gancho — e você juraria ter ouvido alguém "
-      "respirar do outro lado da linha.";
-  drawParagraph(fontBody_, body, 300.0f, 258.0f, 0.5f, palette::Cream, 680.0f, 6.0f);
-
-  gfx_.fillRect(Rect{300.0f, 388.0f, 680.0f, 84.0f}, rgba(92, 22, 34, 95));
-  gfx_.fillRect(Rect{300.0f, 388.0f, 3.0f, 84.0f}, palette::Gold);
-  drawParagraph(fontBody_, "A linha apenas estala. Do outro lado, silêncio — até que algo respira.", 324.0f, 402.0f, 0.45f,
-                palette::Cream, 636.0f, 4.0f);
-
-  drawParagraph(fontBody_, "(Prévia da v0.1.0 Alpha — ligações e eventos do telefone entram na v0.5.0.)", 300.0f, 486.0f,
-                0.38f, palette::CreamDim, 680.0f, 3.0f);
-}
-
-void Game::drawModalBook() {
-  const Rect panel{260.0f, 116.0f, 760.0f, 492.0f};
-  gfx_.drawPanel(panel, rgba(18, 12, 14, 246), withAlpha(palette::Gold, 155));
-  drawText(fontSemi_, "REGISTRO DA RECEPÇÃO · 1998", 300.0f, 142.0f, 0.36f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
-  drawText(fontSerif_, "Livro de Hóspedes", 298.0f, 162.0f, 0.82f, palette::Cream, TextAlign::Left, 0.0f, 4.0f, true);
-  gfx_.fillRect(Rect{300.0f, 242.0f, 680.0f, 1.0f}, withAlpha(palette::Gold, 80));
-
-  const std::string body =
-      "Você abre o livro de hóspedes. As páginas estão em branco — sem nome, data ou assinatura. Só o cheiro de tinta "
-      "fresca.";
-  drawParagraph(fontBody_, body, 300.0f, 258.0f, 0.5f, palette::Cream, 680.0f, 6.0f);
-
-  gfx_.fillRect(Rect{300.0f, 352.0f, 680.0f, 96.0f}, rgba(92, 22, 34, 95));
-  gfx_.fillRect(Rect{300.0f, 352.0f, 3.0f, 96.0f}, palette::Gold);
-  drawParagraph(fontSemi_, "Bilhete de boas-vindas:", 324.0f, 366.0f, 0.36f, palette::Gold, 636.0f, 4.0f);
-  drawParagraph(fontBody_, "“Bem-vindo de volta, senhor. Seu quarto continua reservado.”", 324.0f, 392.0f, 0.5f,
-                palette::Cream, 636.0f, 4.0f);
-
-  drawParagraph(fontBody_,
-                "(Prévia da v0.1.0 Alpha — o livro de hóspedes será usado para registrar hóspedes e pistas nas próximas "
-                "versões.)",
-                300.0f, 486.0f, 0.38f, palette::CreamDim, 680.0f, 3.0f);
+void Game::drawReaderModal() {
+  const float e = modalEase();
+  const float scale = 0.965f + 0.035f * e;
+  const Rect panel = modalTransformRect(kReaderPanel);
+  // Subtle outer frame behind the sheet.
+  gfx_.drawRect(panel.inset(-6.0f), modalFade(withAlpha(palette::Gold, 70)), 1.0f);
+  reader_.draw(gfx_, fontSerif_, fontBody_, fontSemi_, panel, e, scale);
 }
 
 void Game::drawModalMonitor() {
-  const Rect panel{260.0f, 116.0f, 760.0f, 492.0f};
-  gfx_.drawPanel(panel, rgba(18, 12, 14, 246), withAlpha(palette::Gold, 155));
-  drawText(fontSemi_, "SISTEMA DE SEGURANÇA · CENTRAL", 300.0f, 142.0f, 0.36f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
-  drawText(fontSerif_, "Monitor", 298.0f, 162.0f, 0.82f, palette::Cream, TextAlign::Left, 0.0f, 4.0f, true);
-  gfx_.fillRect(Rect{300.0f, 242.0f, 680.0f, 1.0f}, withAlpha(palette::Gold, 80));
+  const Rect panel = modalTransformRect(Rect{260.0f, 116.0f, 760.0f, 492.0f});
+  gfx_.drawPanel(panel, modalFade(rgba(18, 12, 14, 246)), modalFade(withAlpha(palette::Gold, 155)));
+  const float e = modalEase();
+  const float x = panel.x + 40.0f;
+  const float w = panel.w - 80.0f;
+  auto txt = [&](Font& font, const std::string& text, float y, float sc, const Color& c, float gap = 4.0f,
+                 bool shadow = false) {
+    drawText(font, text, x, y, sc * (0.97f + 0.03f * e), modalFade(c), TextAlign::Left, w, gap, shadow);
+  };
+  txt(fontSemi_, "SISTEMA DE SEGURANÇA · CENTRAL", panel.y + 26.0f, 0.36f, palette::Gold);
+  txt(fontSerif_, "Monitor", panel.y + 46.0f, 0.82f, palette::Cream, 4.0f, true);
+  gfx_.fillRect(Rect{x, panel.y + 126.0f, w, 1.0f}, modalFade(withAlpha(palette::Gold, 80)));
 
   drawParagraph(fontBody_,
                 "A tela acende com estática por um instante e apaga. O sistema de câmeras ainda não está disponível "
                 "nesta versão.",
-                300.0f, 258.0f, 0.5f, palette::Cream, 680.0f, 6.0f);
+                x, panel.y + 142.0f, 0.5f, modalFade(palette::Cream), w, 6.0f);
 
   const auto& feeds = cameras_.feeds();
   for (size_t i = 0; i < feeds.size(); i++) {
     const float col = static_cast<float>(i % 2);
     const float row = static_cast<float>(i / 2);
-    const Rect rowRect{300.0f + col * 348.0f, 348.0f + row * 44.0f, 332.0f, 36.0f};
-    gfx_.fillRect(rowRect, rgba(255, 255, 255, 10));
-    gfx_.drawRect(rowRect, withAlpha(palette::Gold, 60), 1.0f);
+    const Rect rowRect{x + col * 348.0f, panel.y + 232.0f + row * 44.0f, 332.0f, 36.0f};
+    gfx_.fillRect(rowRect, modalFade(rgba(255, 255, 255, 10)));
+    gfx_.drawRect(rowRect, modalFade(withAlpha(palette::Gold, 60)), 1.0f);
     gfx_.fillRect(Rect{rowRect.x + 12.0f, rowRect.y + 14.0f, 8.0f, 8.0f},
-                  feeds[i].restricted ? withAlpha(palette::Gold, 150) : withAlpha(palette::Red, 190));
-    drawTextVC(fontSemi_, feeds[i].name, rowRect.x + 30.0f, rowRect.y + 18.0f, 0.38f, palette::Cream, TextAlign::Left);
-    drawTextVC(fontSemi_, "OFF", rowRect.x + rowRect.w - 12.0f, rowRect.y + 18.0f, 0.33f, withAlpha(palette::Red, 190),
-               TextAlign::Right);
+                  modalFade(feeds[i].restricted ? withAlpha(palette::Gold, 150) : withAlpha(palette::Red, 190)));
+    drawTextVC(fontSemi_, feeds[i].name, rowRect.x + 30.0f, rowRect.y + 18.0f, 0.38f, modalFade(palette::Cream),
+               TextAlign::Left);
+    drawTextVC(fontSemi_, "OFF", rowRect.x + rowRect.w - 12.0f, rowRect.y + 18.0f, 0.33f,
+               modalFade(withAlpha(palette::Red, 190)), TextAlign::Right);
   }
 
   drawParagraph(fontBody_,
-                "(Prévia da v0.1.0 Alpha — câmeras, interferência e consumo de energia entram na v0.3.0.)", 300.0f,
-                488.0f, 0.38f, palette::CreamDim, 680.0f, 3.0f);
+                "(Prévia da v0.2.0 Alpha — câmeras, interferência e consumo de energia entram na v0.3.0.)", x,
+                panel.y + 372.0f, 0.38f, modalFade(palette::CreamDim), w, 3.0f);
 }
 
 void Game::drawModalPause() {
-  const Rect panel{350.0f, 152.0f, 580.0f, 420.0f};
-  gfx_.drawPanel(panel, rgba(18, 12, 14, 246), withAlpha(palette::Gold, 155));
-  drawText(fontSemi_, "TURNO EM ANDAMENTO", 390.0f, 180.0f, 0.36f, palette::Gold, TextAlign::Left, 0.0f, 4.0f);
-  drawText(fontSerif_, "Menu do plantão", 388.0f, 200.0f, 0.75f, palette::Cream, TextAlign::Left, 0.0f, 4.0f, true);
-  gfx_.fillRect(Rect{390.0f, 276.0f, 500.0f, 1.0f}, withAlpha(palette::Gold, 80));
+  const Rect panel = modalTransformRect(Rect{350.0f, 152.0f, 580.0f, 420.0f});
+  gfx_.drawPanel(panel, modalFade(rgba(18, 12, 14, 246)), modalFade(withAlpha(palette::Gold, 155)));
+  const float x = panel.x + 40.0f;
+  const float w = panel.w - 80.0f;
+  drawText(fontSemi_, "TURNO EM ANDAMENTO", x, panel.y + 28.0f, 0.36f, modalFade(palette::Gold), TextAlign::Left, 0.0f, 4.0f);
+  drawText(fontSerif_, "Menu do plantão", x - 2.0f, panel.y + 48.0f, 0.75f, modalFade(palette::Cream), TextAlign::Left,
+           0.0f, 4.0f, true);
+  gfx_.fillRect(Rect{x, panel.y + 124.0f, w, 1.0f}, modalFade(withAlpha(palette::Gold, 80)));
   drawParagraph(fontBody_,
                 "O escritório é provisório nesta versão. Continue explorando ou salve e volte ao título.",
-                390.0f, 292.0f, 0.48f, palette::Cream, 500.0f, 5.0f);
-  drawParagraph(fontBody_, "Seu progresso fica em savegame.dat.", 390.0f, 514.0f, 0.36f, palette::CreamDim, 500.0f, 3.0f);
+                x, panel.y + 140.0f, 0.48f, modalFade(palette::Cream), w, 5.0f);
+  drawParagraph(fontBody_, "Seu progresso fica em savegame.dat.", x, panel.y + 362.0f, 0.36f,
+                modalFade(palette::CreamDim), w, 3.0f);
 }
 
 void Game::drawToast() {
@@ -1290,6 +1546,12 @@ void Game::update(float dt) {
   player_.update(dt);
 
   if (screen_ == Screen::Office) {
+    // Smooth ~0.18 s modal transition (input is never gated by it).
+    if (modalAnim_ < 1.0f) modalAnim_ = std::min(1.0f, modalAnim_ + dt / kModalAnimSeconds);
+    if (closingModal_ != Modal::None) {
+      closingModalAnim_ = std::max(0.0f, closingModalAnim_ - dt / kModalAnimSeconds);
+      if (closingModalAnim_ <= 0.0f) closingModal_ = Modal::None;
+    }
     if (modal_ == Modal::None) {
       const Uint8* keys = SDL_GetKeyboardState(nullptr);
       float dir = 0.0f;
@@ -1384,7 +1646,7 @@ bool Game::autoClick(const std::string& id) {
   return true;
 }
 
-bool Game::autoDragSlider(const std::string& id, int targetPercent) {
+bool Game::autoDragSlider(const std::string& id, int targetValue) {
   rebuildButtons();
   UIButton* b = findButton(id);
   if (!b) {
@@ -1393,15 +1655,38 @@ bool Game::autoDragSlider(const std::string& id, int targetPercent) {
   }
   const Rect track = sliderTrackRect(b->rect);
   const float cy = b->rect.y + b->rect.h * 0.5f;
-  const float x1 = track.x + track.w * clampf(static_cast<float>(b->value) / 100.0f, 0.0f, 1.0f);
-  const float x2 = track.x + track.w * static_cast<float>(targetPercent) / 100.0f;
+  const float x1 = track.x + track.w * sliderFraction(id, b->value);
+  const float x2 = track.x + track.w * sliderFraction(id, targetValue);
   pointerDown(x1, cy, true);
   pointerMove((x1 + x2) * 0.5f, cy);
   pointerMove(x2, cy);
   pointerUp(x2, cy);
   rebuildButtons();
   UIButton* after = findButton(id);
-  return after && std::abs(after->value - targetPercent) <= 2;
+  const int tol = std::max(2, (sliderMax(id) - sliderMin(id)) / 50);
+  return after && std::abs(after->value - targetValue) <= tol;
+}
+
+bool Game::autoDragReader(float dx) {
+  rebuildButtons();
+  const float cx = kReaderPanel.x + kReaderPanel.w * 0.5f;
+  const float cy = kReaderPanel.y + kReaderPanel.h * 0.5f;
+  pointerDown(cx, cy, true);
+  for (int i = 1; i <= 8; i++) {
+    pointerMove(cx + dx * static_cast<float>(i) / 8.0f, cy);
+  }
+  pointerUp(cx + dx, cy);
+  rebuildButtons();
+  return true;
+}
+
+bool Game::autoKey(SDL_Keycode key) {
+  SDL_Event e{};
+  e.type = SDL_KEYDOWN;
+  e.key.keysym.sym = key;
+  e.key.state = SDL_PRESSED;
+  handleEvent(e);
+  return true;
 }
 
 bool Game::autoDragScene(float x1, float y1, float x2, float y2, int steps) {
@@ -1419,7 +1704,7 @@ void Game::runAutoTest() {
   autoTestOk_ = true;
   autoCaptureCount_ = 0;
   // The autotest folder is created if missing (single level is enough; the
-  // save subfolder is created by SaveSystem).
+  // save subfolders are created by SaveSystem).
   if (!autotestDir_.empty()) ::mkdir(autotestDir_.c_str(), 0755);
   SDL_Log("HOTEL: autotest iniciado em %s", autotestDir_.c_str());
 
@@ -1435,16 +1720,42 @@ void Game::runAutoTest() {
   autoCheck(autoDragSlider("settings.ambience", 30), "slider volume ambiente");
   autoCheck(settings_.master >= 48 && settings_.master <= 52 && settings_.ambience >= 28 && settings_.ambience <= 32,
             "valores dos sliders aplicados");
+  autoCheck(autoDragSlider("settings.drag", 160), "slider sensibilidade do arrasto");
+  autoCheck(std::fabs(player_.dragSensitivity() - 1.60f) < 0.02f, "sensibilidade aplicada ao Player");
+  autoCheck(autoClick("settings.vignette") && settings_.vignette == 0, "toggle vinheta desligada");
+  autoCheck(autoClick("settings.keepAwake") && settings_.keepAwake == 0, "toggle manter tela acesa desligado");
+  autoCheck(!postFxVignetteEnabled() && postFxGrainEnabled(), "toggles de efeitos independentes");
   autoSettle(3);
   autoCapture("03_configuracoes_ajustado");
+  autoSettle(12);
+  autoCapture("13_configuracoes_completo");
+
+  autoClick("settings.back");
+  autoSettle(12);
+  {
+    SaveSystem disk;
+    disk.init(autotestDir_ + "/save");
+    autoCheck(disk.load(), "save persistido recarregado por instancia separada");
+    const Settings& s = disk.data().settings;
+    autoCheck(s.drag == 160 && s.vignette == 0 && s.grain == 1 && s.keepAwake == 0,
+              "novas chaves persistidas em savegame.dat");
+  }
+
+  autoClick("title.settings");
+  autoSettle(12);
+  autoCheck(settings_.drag == 160 && settings_.vignette == 0 && settings_.grain == 1 && settings_.keepAwake == 0,
+            "novas opcoes restauradas do disco");
   autoCheck(autoClick("settings.quality.low"), "botao qualidade baixo");
-  autoCheck(settings_.quality == 0, "qualidade baixo aplicada");
+  autoCheck(settings_.quality == 0 && !postFxVignetteEnabled() && !postFxGrainEnabled(),
+            "qualidade baixo desliga vinheta e granulação");
   autoCheck(autoClick("settings.quality.high"), "botao qualidade alto");
-  autoCheck(settings_.quality == 1, "qualidade alto aplicada");
+  autoCheck(settings_.quality == 1 && !postFxVignetteEnabled() && postFxGrainEnabled(),
+            "qualidade alto respeita os toggles");
   autoCheck(autoClick("settings.defaults"), "botao restaurar padroes");
   autoSettle(12);
-  autoCheck(settings_.master == 80 && settings_.ambience == 70 && settings_.sfx == 80 && settings_.quality == 1,
-            "padroes restaurados");
+  autoCheck(settings_.master == 80 && settings_.ambience == 70 && settings_.sfx == 80 && settings_.quality == 1 &&
+                settings_.drag == 100 && settings_.vignette == 1 && settings_.grain == 1 && settings_.keepAwake == 1,
+            "padroes restaurados (incluindo campos novos)");
   autoClick("settings.back");
   autoSettle(28);
   autoCheck(screen_ == Screen::Title, "titulo apos configuracoes");
@@ -1461,7 +1772,28 @@ void Game::runAutoTest() {
   autoSettle(34);
   autoCheck(screen_ == Screen::Office && modal_ == Modal::None, "escritorio aberto");
   autoCheck(save_.hasSaveOnDisk() && save_.data().hasProgress, "save criado ao iniciar plantao");
+  autoCheck(keepAwakeActive_, "tela acesa ativa no escritorio");
   autoCapture("05_escritorio_centro");
+
+  // Hover / pressed feedback: action must fire only on pointer-up inside the
+  // same button, and pressed state must be visible while the pointer is down.
+  rebuildButtons();
+  UIButton* phoneBtn = findButton("hotspot.phone");
+  autoCheck(phoneBtn != nullptr, "hotspot telefone visivel");
+  if (phoneBtn) {
+    const float cx = phoneBtn->rect.x + phoneBtn->rect.w * 0.5f;
+    const float cy = phoneBtn->rect.y + phoneBtn->rect.h * 0.5f;
+    pointerFromTouch_ = false;  // simula mouse, não toque
+    pointerMove(cx, cy);
+    autoCheck(hoveredId_ == "hotspot.phone", "hover do hotspot atualizado");
+    pointerDown(cx, cy, false);
+    autoCheck(pressedButtonId_ == "hotspot.phone" && modal_ == Modal::None, "pressed no pointer-down sem abrir modal");
+    autoSettle(2);
+    autoCapture("16_escritorio_feedback");
+    pointerMove(cx + 220.0f, cy);
+    pointerUp(cx + 220.0f, cy);
+    autoCheck(modal_ == Modal::None, "pointer-up fora do botao nao aciona");
+  }
 
   autoDragScene(400.0f, 300.0f, 760.0f, 300.0f, 12);
   autoSettle(36);
@@ -1471,52 +1803,161 @@ void Game::runAutoTest() {
   autoSettle(50);
   autoCheck(std::fabs(player_.pan() - 320.0f) < 2.0f, "panorama centralizado pelo botao");
 
+  // Sensitivity multiplier changes the actual pan for the same pointer delta.
+  settings_.drag = 200;
+  applySettings(false);
+  player_.setPan(320.0f);
+  autoDragScene(400.0f, 300.0f, 500.0f, 300.0f, 10);
+  autoSettle(2);
+  const float panFast = player_.pan();
+  settings_.drag = 40;
+  applySettings(false);
+  player_.setPan(320.0f);
+  autoDragScene(400.0f, 300.0f, 500.0f, 300.0f, 10);
+  autoSettle(2);
+  const float panSlow = player_.pan();
+  autoCheck(panFast > 500.0f && panSlow < 390.0f && panFast > panSlow + 100.0f,
+            "sensibilidade do arrasto altera o pan efetivo");
+  settings_.drag = 100;
+  applySettings(false);
+  player_.reset(kDefaultPan);
+  persist();
+
   autoClick("hotspot.phone");
-  autoSettle(4);
-  autoCheck(modal_ == Modal::Phone, "modal telefone aberto");
+  autoCheck(modal_ == Modal::Phone && modalAnim_ < 1.0f, "modal telefone aberto com animacao");
+  autoSettle(16);
+  autoCheck(modalAnim_ >= 0.999f, "animacao de abertura concluida");
   autoCapture("07_telefone");
-  autoClick("modal.close");
-  autoSettle(4);
-  autoCheck(modal_ == Modal::None, "modal telefone fechado");
+  autoCheck(reader_.pageCount() == 4 && reader_.pageIndex() == 0, "historico do telefone com 4 entradas");
+  autoCheck(findButton("modal.reader.prev") && !findButton("modal.reader.prev")->enabled,
+            "botao anterior desabilitado na primeira pagina");
+  autoClick("modal.reader.next");
+  autoSettle(3);
+  autoCheck(reader_.pageIndex() == 1, "historico do telefone: pagina 2 por botao");
+  autoCapture("14_telefone_historico");
+  autoDragReader(-110.0f);
+  autoCheck(reader_.pageIndex() == 2, "historico do telefone: pagina 3 por arrasto");
+  autoKey(SDLK_LEFT);
+  autoCheck(reader_.pageIndex() == 1, "historico do telefone: teclado anterior");
+  autoKey(SDLK_RIGHT);
+  autoCheck(reader_.pageIndex() == 2, "historico do telefone: teclado proxima");
+  autoKey(SDLK_ESCAPE);
+  autoSettle(14);
+  autoCheck(modal_ == Modal::None && closingModal_ == Modal::None, "Escape fecha modal e animacao conclui");
 
   autoClick("hotspot.book");
-  autoSettle(4);
+  autoSettle(16);
   autoCheck(modal_ == Modal::GuestBook, "modal livro aberto");
   autoCapture("08_livro_hospedes");
+  autoCheck(reader_.pageCount() == 2 && reader_.pageIndex() == 0, "livro com duas paginas");
+  autoClick("modal.reader.next");
+  autoSettle(3);
+  autoCheck(reader_.pageIndex() == 1 && !findButton("modal.reader.next")->enabled,
+            "livro: ultima pagina e proximo desabilitado");
+  autoCapture("15_livro_pagina");
+  autoDragReader(110.0f);
+  autoCheck(reader_.pageIndex() == 0, "livro: arrasto volta a primeira pagina");
   autoClick("modal.close");
-  autoSettle(4);
+  autoSettle(14);
+  autoCheck(modal_ == Modal::None, "livro fechado pelo botao");
 
   autoClick("hotspot.monitor");
-  autoSettle(4);
+  autoSettle(14);
   autoCheck(modal_ == Modal::Monitor, "modal monitor aberto");
   autoCapture("09_monitor");
   autoClick("modal.close");
-  autoSettle(4);
+  autoSettle(14);
 
   autoClick("office.menu");
-  autoSettle(4);
+  autoSettle(14);
   autoCheck(modal_ == Modal::Pause, "menu do plantao aberto");
   autoCapture("10_menu_plantao");
   autoClick("modal.pause.continue");
-  autoSettle(4);
+  autoSettle(14);
   autoCheck(modal_ == Modal::None, "menu do plantao fechado");
+  autoKey(SDLK_ESCAPE);
+  autoCheck(modal_ == Modal::Pause, "Escape abre o menu do plantao");
+  autoKey(SDLK_ESCAPE);
+  autoCheck(modal_ == Modal::None, "Escape fecha o menu do plantao");
+
+  settings_.keepAwake = 0;
+  applySettings(false);
+  autoCheck(!keepAwakeActive_, "desligar keepAwake libera a tela no escritorio");
+  settings_.keepAwake = 1;
+  applySettings(false);
+  persist();
+  autoCheck(keepAwakeActive_, "religar keepAwake reaplica no escritorio");
+
   autoClick("office.menu");
   autoSettle(3);
   autoClick("modal.pause.exit");
   autoSettle(34);
   autoCheck(screen_ == Screen::Title && modal_ == Modal::None, "retorno ao titulo pelo menu");
+  autoCheck(!keepAwakeActive_, "keepAwake limpo fora do escritorio");
   autoCheck(save_.hasSaveOnDisk() && save_.data().hasProgress, "progresso salvo");
   autoCapture("11_titulo_continuar");
 
   autoClick("title.continue");
   autoSettle(34);
   autoCheck(screen_ == Screen::Office, "continuar reabre o escritorio");
+  autoCheck(keepAwakeActive_, "keepAwake reaplicado ao reentrar no escritorio");
   autoCapture("12_continuar_escritorio");
   autoClick("office.menu");
   autoSettle(3);
   autoClick("modal.pause.exit");
   autoSettle(20);
   autoCheck(screen_ == Screen::Title, "autotest finaliza no titulo");
+
+  // SaveSystem compatibility and sanitization probes in an isolated folder.
+  const std::string probeDir = autotestDir_ + "/save-tests";
+  ::mkdir(probeDir.c_str(), 0755);
+  auto writeProbe = [&](const std::string& name, const std::string& content) {
+    std::ofstream out(probeDir + "/" + name, std::ios::out | std::ios::trunc);
+    out << content;
+    return static_cast<bool>(out);
+  };
+  {
+    SaveSystem probe;
+    probe.init(probeDir);
+    autoCheck(writeProbe("v01.dat",
+                         "HOTEL_VESPERA_SAVE 1\n"
+                         "master=55\nambience=40\nsfx=60\nquality=1\nfullscreen=0\n"
+                         "hasProgress=1\ncurrentNight=2\nshiftsStarted=3\nofficePan=420\n"
+                         "lastSaved=2026-12-28 00:00:00\nEND\n"),
+              "fixture save v0.1 escrita");
+    std::remove(probe.filePath().c_str());
+    std::rename((probeDir + "/v01.dat").c_str(), probe.filePath().c_str());
+    autoCheck(probe.load(), "save v0.1 sem chaves novas carrega");
+    autoCheck(probe.data().settings.master == 55 && probe.data().settings.drag == 100 &&
+                  probe.data().settings.vignette == 1 && probe.data().settings.grain == 1 &&
+                  probe.data().settings.keepAwake == 1 && probe.data().hasProgress && probe.data().currentNight == 2,
+              "retrocompatibilidade mantem padroes das novas chaves");
+
+    autoCheck(writeProbe("bad.dat", "LIXO 99\nmaster=50\nEND\n"), "fixture corrompida escrita");
+    std::remove(probe.filePath().c_str());
+    std::rename((probeDir + "/bad.dat").c_str(), probe.filePath().c_str());
+    autoCheck(!probe.load(), "save com cabecalho corrompido rejeitado");
+
+    autoCheck(writeProbe("trunc.dat", "HOTEL_VESPERA_SAVE 1\nmaster=50\n"), "fixture truncada escrita");
+    std::remove(probe.filePath().c_str());
+    std::rename((probeDir + "/trunc.dat").c_str(), probe.filePath().c_str());
+    autoCheck(probe.load(), "save truncado aceita campos validos");
+    autoCheck(probe.data().settings.master == 50 && probe.data().settings.drag == 100, "save truncado usa padroes");
+
+    autoCheck(writeProbe("range.dat",
+                         "HOTEL_VESPERA_SAVE 1\n"
+                         "master=-10\nsfx=250\nquality=9\ndragSensitivity=999\nvignette=7\ngrain=-3\n"
+                         "keepAwake=5\ncurrentNight=99\nofficePan=-50\nEND\n"),
+              "fixture fora de limite escrita");
+    std::remove(probe.filePath().c_str());
+    std::rename((probeDir + "/range.dat").c_str(), probe.filePath().c_str());
+    autoCheck(probe.load(), "save fora de limite carrega e sanitiza");
+    const Settings& s = probe.data().settings;
+    autoCheck(s.master == 0 && s.sfx == 100 && s.quality == 1 && s.drag == 200 && s.vignette == 1 &&
+                  s.grain == 0 && s.keepAwake == 1 && probe.data().currentNight == 7 &&
+                  std::fabs(probe.data().officePan) < 0.01f,
+              "clamps de sanitize aplicados a todas as chaves");
+  }
 
   SDL_Log("HOTEL: AUTOTEST %s (%d capturas)", autoTestOk_ ? "OK" : "FALHOU", autoCaptureCount_);
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.18)
-project(HotelVespera VERSION 0.1.0 LANGUAGES C CXX)
+project(HotelVespera VERSION 0.2.0 LANGUAGES C CXX)
 
 # HOTEL VÉSPERA - native C++ / SDL2 edition.
 # Android builds use cmake/android-toolchain.cmake (Android NDK r26+);
@@ -15,6 +15,7 @@ option(HOTEL_BUILD_SDL2 "Build the bundled SDL2 source for Android (third_party/
 set(HOTEL_SOURCES
   src/main.cpp
   src/Game.cpp
+  src/DocumentReader.cpp
   src/Graphics.cpp
   src/Player.cpp
   src/CameraSystem.cpp

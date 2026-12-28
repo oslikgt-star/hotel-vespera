@@ -3,6 +3,7 @@
 #include "hotel/AudioManager.hpp"
 #include "hotel/CameraSystem.hpp"
 #include "hotel/Common.hpp"
+#include "hotel/DocumentReader.hpp"
 #include "hotel/EnemyManager.hpp"
 #include "hotel/Graphics.hpp"
 #include "hotel/LuciditySystem.hpp"
@@ -30,7 +31,7 @@ class Game {
  private:
   enum class Screen { Title, Office, Settings, About };
   enum class Modal { None, Phone, GuestBook, Monitor, Pause };
-  enum class ButtonKind { Primary, Secondary, Ghost, Slider, Choice, Hotspot, Arrow };
+  enum class ButtonKind { Primary, Secondary, Ghost, Slider, Choice, Toggle, Hotspot, Arrow };
 
   struct UIButton {
     std::string id;
@@ -66,6 +67,12 @@ class Game {
   void closeModal();
   void onButtonClicked(const std::string& id);
   void applySettings(bool force);
+  void applyKeepAwake(bool forceOff = false);
+  bool postFxVignetteEnabled() const;
+  bool postFxGrainEnabled() const;
+  Rect modalTransformRect(const Rect& r) const;
+  Color modalFade(const Color& c) const;
+  float modalEase() const;
   void persist();
   void markSaveDirty();
   void showToast(const std::string& text, float seconds = 2.4f);
@@ -93,10 +100,10 @@ class Game {
   void drawOffice();
   void drawOfficeHud();
   void drawOfficeHints();
+  void drawOfficePolish();
   void drawHotspot(const UIButton& b);
   void drawModal();
-  void drawModalPhone();
-  void drawModalBook();
+  void drawReaderModal();
   void drawModalMonitor();
   void drawModalPause();
   void drawRibbonHeader(const std::string& kicker, const std::string& title);
@@ -117,6 +124,8 @@ class Game {
   bool autoClick(const std::string& id);
   bool autoDragSlider(const std::string& id, int targetPercent);
   bool autoDragScene(float x1, float y1, float x2, float y2, int steps = 12);
+  bool autoDragReader(float dx);
+  bool autoKey(SDL_Keycode key);
   void autoCheck(bool condition, const std::string& what);
 
   // --- state ---------------------------------------------------------------
@@ -141,6 +150,7 @@ class Game {
   bool officeBgMissing_ = false;
 
   Player player_;
+  DocumentReader reader_;
   CameraSystem cameras_;
   PowerSystem power_;
   LuciditySystem lucidity_;
@@ -149,6 +159,14 @@ class Game {
 
   bool appliedFullscreen_ = false;
   int appliedQuality_ = -1;
+  bool keepAwakeActive_ = false;
+
+  // Modal transition (~0.18 s easing; never blocks input).
+  float modalAnim_ = 1.0f;
+  float closingModalAnim_ = 0.0f;
+  Modal closingModal_ = Modal::None;
+  static constexpr float kModalAnimSeconds = 0.18f;
+  static const Rect kReaderPanel;
 
   // Pointer state.
   bool pointerDown_ = false;
@@ -162,6 +180,10 @@ class Game {
   std::string pressedButtonId_;
   std::string activeSliderId_;
   std::string hoveredId_;
+  bool readerDrag_ = false;
+  float readerDownX_ = 0.0f;
+  float readerDownY_ = 0.0f;
+  float readerDragDx_ = 0.0f;
 
   // Runtime timers.
   bool running_ = true;

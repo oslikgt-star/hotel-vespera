@@ -55,7 +55,8 @@ void AudioManager::loadAll() {
   };
   const Entry entries[] = {
       {"amb_title", "audio/amb_title.wav"},       {"amb_office", "audio/amb_office.wav"},
-      {"ui_click", "audio/ui_click.wav"},         {"ui_back", "audio/ui_back.wav"},
+      {"ui_click", "audio/ui_click.wav"},         {"ui_press", "audio/ui_press.wav"},
+      {"ui_back", "audio/ui_back.wav"},
       {"paper_open", "audio/paper_open.wav"},     {"phone_ring", "audio/phone_ring.wav"},
       {"monitor_on", "audio/monitor_on.wav"},     {"static_burst", "audio/static_burst.wav"},
   };

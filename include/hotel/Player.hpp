@@ -4,7 +4,7 @@
 
 namespace hotel {
 
-// First-person stand-in for v0.1.0 Alpha: the player is seated at the
+// First-person stand-in for the office view: the player is seated at the
 // reception and looks around by panning a 1920x720 panoramic view. The same
 // class owns drag state, keyboard nudges and release inertia.
 class Player {
@@ -17,6 +17,8 @@ class Player {
   float targetPan() const { return targetPan_; }
   bool dragging() const { return dragging_; }
   bool moving() const;
+  void setDragSensitivity(float multiplier);
+  float dragSensitivity() const { return dragSensitivity_; }
 
   void beginDrag(float pointerX);
   void dragTo(float pointerX);
@@ -29,6 +31,7 @@ class Player {
   float targetPan_ = kDefaultPan;
   float lastPointerX_ = 0.0f;
   float velocity_ = 0.0f;  // pixels per second, used after a drag release
+  float dragSensitivity_ = 1.0f;  // 0.40..2.00, multiplied into dx + inertia
   bool dragging_ = false;
 };
 

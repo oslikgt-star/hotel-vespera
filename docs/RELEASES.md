@@ -11,7 +11,9 @@
 
 ## Regras
 
-1. **Só existe Release com APK real validado.** Nada de tag ou Release “para marcar”.
+1. **Só existe Release com APK real validado e teste em aparelho concluído.** Nada de tag ou
+   Release “para marcar”; uma versão pronta para teste em aparelho fica registrada como
+   “preparada, não publicada” até a confirmação do titular.
 2. Cada Release publicada contém:
    - tag anotada `vX.Y.Z-alpha`/`vX.Y.Z-beta`/`vX.Y.Z` no commit da versão na branch
      `android-native`;
@@ -36,6 +38,7 @@
 | Versão | Data | Commit | APK | SHA-256 | Estado |
 |---|---|---|---|---|---|
 | `v0.1.0-alpha` | 2026-12-28 | tag `v0.1.0-alpha` | `hotel-vespera-v0.1.0-alpha.apk` (8.657.891 bytes) | `19bb2832d7548cbbe378bd0e3b5d8a978195d54b5e33d9c29a6ea36419b24434` | Publicada na branch `android-native` (ver [`releases/v0.1.0-alpha.md`](releases/v0.1.0-alpha.md)) |
+| `v0.2.0-alpha` | 2026-12-28 | branch `android-native` (sem tag) | `hotel-vespera-v0.2.0-alpha.apk` (7.370.166 bytes) | `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578` | **Preparada, não publicada** — aguarda teste em aparelho (ver [`releases/v0.2.0-alpha.md`](releases/v0.2.0-alpha.md)) |
 
 > A tabela é atualizada a cada Release. Se a publicação de uma versão falhar, ela fica
 > registrada como “preparada, não publicada” e o motivo é anotado na página da versão.

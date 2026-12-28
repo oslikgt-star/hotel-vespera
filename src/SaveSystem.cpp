@@ -63,6 +63,10 @@ void Settings::sanitize() {
   ambience = clampi(ambience, 0, 100);
   sfx = clampi(sfx, 0, 100);
   quality = clampi(quality, 0, 1);
+  drag = clampi(drag, 40, 200);
+  vignette = clampi(vignette, 0, 1);
+  grain = clampi(grain, 0, 1);
+  keepAwake = clampi(keepAwake, 0, 1);
 }
 
 bool SaveSystem::init(const std::string& directoryOverride) {
@@ -122,6 +126,11 @@ bool SaveSystem::load() {
     else if (key == "sfx") data_.settings.sfx = std::atoi(value.c_str());
     else if (key == "quality") data_.settings.quality = std::atoi(value.c_str());
     else if (key == "fullscreen") data_.settings.fullscreen = parseBool(value);
+    // Chaves novas da v0.2.0: saves da v0.1 não as trazem e mantêm os padrões.
+    else if (key == "dragSensitivity") data_.settings.drag = std::atoi(value.c_str());
+    else if (key == "vignette") data_.settings.vignette = std::atoi(value.c_str());
+    else if (key == "grain") data_.settings.grain = std::atoi(value.c_str());
+    else if (key == "keepAwake") data_.settings.keepAwake = std::atoi(value.c_str());
     else if (key == "hasProgress") data_.hasProgress = parseBool(value);
     else if (key == "currentNight") data_.currentNight = std::atoi(value.c_str());
     else if (key == "shiftsStarted") data_.shiftsStarted = std::atoi(value.c_str());
@@ -159,6 +168,10 @@ bool SaveSystem::save() {
     out << "sfx=" << data_.settings.sfx << '\n';
     out << "quality=" << data_.settings.quality << '\n';
     out << "fullscreen=" << (data_.settings.fullscreen ? 1 : 0) << '\n';
+    out << "dragSensitivity=" << data_.settings.drag << '\n';
+    out << "vignette=" << data_.settings.vignette << '\n';
+    out << "grain=" << data_.settings.grain << '\n';
+    out << "keepAwake=" << data_.settings.keepAwake << '\n';
     out << "hasProgress=" << (data_.hasProgress ? 1 : 0) << '\n';
     out << "currentNight=" << data_.currentNight << '\n';
     out << "shiftsStarted=" << data_.shiftsStarted << '\n';

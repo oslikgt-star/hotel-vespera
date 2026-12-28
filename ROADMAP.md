@@ -22,7 +22,7 @@ cada versão só recebe data quando é publicada. A versão Unreal histórica pe
 | Versão | Nome | Estado |
 |---|---|---|
 | **v0.1.0 Alpha** | Estrutura inicial nativa + primeiro APK real | 🟢 **Publicada** (build desktop, build Android, APK instalado) |
-| v0.2.0 Alpha | Escritório, interações e validação em aparelho | ⚪ Planejada |
+| **v0.2.0 Alpha** | Escritório, interações e validação em aparelho | 🟡 **Pronta para validação em aparelho** (build desktop/Android, APK validado; sem tag/Release e sem teste em aparelho ainda) |
 | v0.3.0 Alpha | Câmeras, energia e relógio ativo | ⚪ Planejada |
 | v0.4.0 Alpha | Antagonistas (IA) | ⚪ Planejada |
 | v0.5.0 Alpha | Lucidez e terror psicológico | ⚪ Planejada |
@@ -51,20 +51,36 @@ Release `v0.1.0-alpha` com SHA-256. **Pendência honesta:** inspeção visual/to
 após a instalação (pareamento de depuração indisponível na sessão) — transferida como primeiro
 item da v0.2.0.
 
-## v0.2.0 Alpha — Escritório, interações e validação em aparelho
+## v0.2.0 Alpha — Escritório, interações e validação em aparelho (pronta; aguarda teste em aparelho)
 
-- **Validar o APK em aparelho real:** abertura, toque, áudio, desempenho, segundo plano,
-  retorno e rotação; corrigir o que aparecer.
-- Refinar escritório provisório: mais detalhes visuais, feedback de hover/pressionado no toque
-  (realce + som), dica contextual, animação suave de abertura de modais.
-- Configurações adicionais: sensibilidade do arrasto, redução de granulação/vinheta
-  independente, opção de manter tela acesa durante o plantão.
-- Base reutilizável de leitura de documentos (papel/tipografia) e histórico de mensagens do
-  telefone (sem narrativa nova ainda).
-- Testes: automação adicional de save/load corrompido e de navegação; capturas atualizadas.
+**Entregue:**
+- **Feedback de toque e mouse:** hover/pressed visíveis (realce/borda/deslocamento leve), som
+  `ui_press.wav` no toque, pressed no pointer-down e ação apenas no pointer-up dentro do mesmo
+  botão; dica contextual dinâmica (hotspot, arrasto, padrão) e animação de modais ~0,18 s com
+  `easeOutCubic` sem bloquear cliques.
+- **Polimento discreto do escritório:** brilho quente do abajur, poeira sutil e realce de
+  hotspots em SDL2 puro.
+- **Configurações novas, persistidas e sanitizadas:** Sensibilidade do arrasto (40–200%, padrão
+  100%) aplicada ao pan/inércia, toggles independentes Vinheta e Granulação (“Baixo” tem
+  precedência sobre ambos) e “Manter tela acesa no plantão” (desktop `SDL_DisableScreenSaver`;
+  Android `FLAG_KEEP_SCREEN_ON` via `HotelActivity`/JNI, somente no escritório). Tela em
+  1280×720 sem sobreposição; “Restaurar padrões” volta todos os campos.
+- **SaveSystem v1 mantido:** novas chaves `dragSensitivity=100`, `vignette=1`, `grain=1`,
+  `keepAwake=1`, retrocompatibilidade com saves da v0.1 e `sanitize()` com clamps.
+- **Base reutilizável `DocumentReader`:** papel envelhecido, tipografia serifada, kicker/título/
+  corpo/rodapé, “Página X de Y”, navegação por botões (desabilitados nos extremos), arrasto
+  horizontal e teclado.
+- **Livro de Hóspedes** em 2 páginas com o bilhete cânone exato e o registro da v0.1;
+  **histórico do telefone** em 4 entradas reaproveitando apenas texto da v0.1, com aviso de que
+  ligações/eventos entram na v0.5.0. Sem fatos narrativos novos.
+- **Autotest ampliado:** 70 verificações (incluindo sliders/toggles novos, persistência,
+  restaurar padrões, save v0.1/corrompido/truncado/fora de limite em instância separada,
+  leitor e histórico, hover/pressed, animação concluída, Voltar/Escape e `keepAwake`) e 16
+  capturas reais.
 
-**Critério de saída:** APK v0.2.0 instalado e **jogado em aparelho real** com relato do que foi
-verificado; sem regressões no autotest; Release publicada com APK e SHA-256.
+**Critério de saída restante:** APK v0.2.0 **instalado e jogado em aparelho real** com relato
+do que foi verificado (modais, áudio, segundo plano/retomada, rotação e desempenho); sem
+regressões no autotest; Release publicada com APK e SHA-256 após confirmação do titular.
 
 ## v0.3.0 Alpha — Câmeras e energia (Fase 2 — Mecânicas Básicas)
 

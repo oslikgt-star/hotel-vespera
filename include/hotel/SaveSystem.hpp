@@ -7,11 +7,15 @@
 namespace hotel {
 
 struct Settings {
-  int master = 80;    // 0..100
-  int ambience = 70;  // 0..100
-  int sfx = 80;       // 0..100
-  int quality = 1;    // 0 = Baixo, 1 = Alto
+  int master = 80;     // 0..100
+  int ambience = 70;   // 0..100
+  int sfx = 80;        // 0..100
+  int quality = 1;     // 0 = Baixo, 1 = Alto
   bool fullscreen = false;
+  int drag = 100;      // 40..200 (%) — multiplicador do arrasto no Player
+  int vignette = 1;    // 0/1 — independente de grain; "Baixo" desliga ambos
+  int grain = 1;       // 0/1 — independente de vignette; "Baixo" desliga ambos
+  int keepAwake = 1;   // 0/1 — manter tela acesa apenas no escritório
 
   void reset() { *this = Settings{}; }
   void sanitize();

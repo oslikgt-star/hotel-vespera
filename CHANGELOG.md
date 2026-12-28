@@ -117,6 +117,73 @@ com esquema v2) — anexado à Release `v0.1.0-alpha`.
 
 ---
 
-## [Não lançado] — v0.2.0 Alpha (em planejamento)
+## [v0.2.0-alpha] — 2026-12-28 — Escritório, interações e validação em aparelho
+
+**Branch:** `android-native` (sem push, tag ou Release no GitHub; aguarda teste em aparelho).
+**APK:** `hotel-vespera-v0.2.0-alpha.apk` (arm64-v8a, Android 8.0+, 7.370.166 bytes,
+`versionCode 2`, `versionName '0.2.0-alpha'`, assinado em debug com esquema v2) — preparado em
+`dist/`; SHA-256 `42786d749e94d421facedd2e4107d049a2dd37ce63655a7e8c8a29b78eaf6578`.
+
+### Added
+
+- **Feedback visual e sonoro de ponteiro:** hover e pressed com realce/borda/deslocamento leve;
+  pressed e som de clique (`ui_press.wav`, novo WAV gerado em `tools/generate_assets.py`) no
+  pointer-down, com a ação disparada apenas no pointer-up dentro do mesmo botão.
+- **Dica contextual dinâmica** no escritório: nome do hotspot + “toque para abrir” no hover,
+  “Arraste para explorar” durante arrasto/pan, e texto padrão nos demais casos.
+- **Animação de modais** ~0,18 s com `easeOutCubic` (fade, escala e deslocamento) tanto na
+  abertura quanto no fechamento, sem bloquear cliques nem o autotest.
+- **Polimento discreto do escritório:** brilho quente do abajur, poeira sutil e realce de
+  hotspots em primitivas SDL2 (sem arte externa nova).
+- **Novas configurações persistidas:** “Sensibilidade do arrasto” (40–200%, padrão 100%)
+  multiplicando `dx` e inércia no `Player`; toggles independentes **Vinheta** e **Granulação**
+  (padrão Ligadas; “Baixo” desliga ambas); **“Manter tela acesa no plantão”** (padrão Ligada;
+  desktop `SDL_DisableScreenSaver`/`SDL_EnableScreenSaver`; Android
+  `FLAG_KEEP_SCREEN_ON` via `HotelActivity.setVesperaKeepScreenOn`/JNI, somente no escritório,
+  limpa ao sair/desligar/`shutdown()` e reaplicada ao retomar). Tela cabe em 1280×720 sem
+  sobreposição; “Restaurar padrões” volta todos os campos.
+- **Base reutilizável `DocumentReader`** (`include/hotel/DocumentReader.hpp`,
+  `src/DocumentReader.cpp`, em `HOTEL_SOURCES`): papel envelhecido, tipografia serifada,
+  kicker/título/corpo/rodapé destacado, “Página X de Y”, navegação por botões (desabilitados
+  nos extremos), arrasto horizontal (≥60 px) e teclado.
+- **Livro de Hóspedes** adaptado ao leitor (2 páginas: “Bilhete de boas-vindas” com o texto
+  cânone exato “Bem-vindo de volta, senhor. Seu quarto continua reservado.” + registro da v0.1).
+- **Histórico do Telefone** no leitor (4 entradas reaproveitando somente conteúdo já existente
+  na v0.1: telefone mudo, fone fora do gancho, respiração do outro lado, estática), com aviso
+  de que ligações/eventos entram na v0.5.0. Fechamento por botão, `Esc`/voltar do Android.
+  **Nenhum fato narrativo novo.**
+- **Autotest ampliado:** 70 verificações e 16 capturas (4 novas:
+  `13_configuracoes_completo`, `14_telefone_historico`, `15_livro_pagina`,
+  `16_escritorio_feedback`), com sondas isoladas de `SaveSystem` para save v0.1,
+  corrompido, truncado e fora de limite.
+- **Documentação da versão:** [`docs/releases/v0.2.0-alpha.md`](docs/releases/v0.2.0-alpha.md)
+  com marcador explícito para preencher após o teste em aparelho.
+
+### Changed
+
+- `CMakeLists.txt` `project(HotelVespera VERSION 0.2.0 ...)`; `android/app/build.gradle`
+  `versionCode 2` / `versionName '0.2.0-alpha'`; textos de “v0.2.0 Alpha” no título,
+  configurações, Sobre, HUD do escritório e modais.
+- `SaveSystem`: novas chaves `dragSensitivity=100`, `vignette=1`, `grain=1`, `keepAwake=1`,
+  mantendo `HOTEL_VESPERA_SAVE 1`; `sanitize()` com clamps e retrocompatibilidade com saves v0.1.
+- `AudioManager` e `tools/generate_assets.py`: 9 WAVs (novo `ui_press.wav`).
+- `HotelActivity.java`: método JNI `setVesperaKeepScreenOn(boolean)`.
+- `Game`: `ButtonKind::Toggle`, sliders 40..200 para arrasto, `postFxVignetteEnabled`/
+  `postFxGrainEnabled`, `applyKeepAwake`, navegação do leitor e autotest ampliado.
+- Todas as 12 capturas anteriores regeneradas + 4 novas em `docs/images/capturas/`.
+
+### Known limitations
+
+- **Teste em aparelho da v0.2.0 ainda não realizado:** ver marcador em
+  [`docs/releases/v0.2.0-alpha.md`](docs/releases/v0.2.0-alpha.md) e
+  [`docs/TESTES.md`](docs/TESTES.md). A v0.1.0 foi instalada e aberta parcialmente (título e
+  escritório), sem concluir modais, áudio, segundo plano, rotação e desempenho.
+- APK assinado com chave de depuração (esquema v2); chave de distribuição própria antes da Beta.
+- Ainda sem relógio jogável 00h–06h, câmeras ativas, blecaute, antagonistas ativos, ilusões de
+  lucidez ou história jogável além do bilhete e do histórico de prévia.
+
+---
+
+## [Não lançado] — v0.3.0 Alpha (em planejamento)
 
 Ver [`ROADMAP.md`](ROADMAP.md).

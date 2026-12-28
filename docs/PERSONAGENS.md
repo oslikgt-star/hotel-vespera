@@ -1,6 +1,6 @@
 # Personagens — HOTEL VÉSPERA
 
-> **Estado real (v0.1.0 Alpha):** o jogador é uma câmera fixa na recepção que olha o escritório
+> **Estado real (v0.2.0 Alpha):** o jogador é uma câmera fixa na recepção que olha o escritório
 > por um panorama 2D (sem corpo/modelo visível). Os quatro antagonistas existem no código como
 > **identidade + enum de estados + assinatura de `update()`**, com o `EnemyManager` desligado:
 > **não há IA, aparição em jogo nem ameaça**. As fichas abaixo reúnem o que é cânone e separam
@@ -11,7 +11,7 @@
 
 | Personagem | Papel | Associações de cânone | No código hoje | Previsão |
 |---|---|---|---|---|
-| **O jogador** | Encarregado da recepção, 1998 | Primeira pessoa; história pessoal em aberto | Panorama 2D com pan (`Player`); sem corpo | v0.2.0+ (interações), história em v0.6.0 |
+| **O jogador** | Encarregado da recepção, 1998 | Primeira pessoa; história pessoal em aberto | Panorama 2D com pan (`Player`, sensibilidade ajustável), hotspots e leitor de documentos; sem corpo | Interações/progressão em v0.3.0+, história em v0.6.0 |
 | **Elias** | Recepcionista | Sino do balcão; sofre interferência quando é encarado | `Elias` (identidade, estados, `update` inativo) | v0.4.0 Alpha |
 | **Helena** | Camareira | Carrinho de limpeza; portão de manutenção / corredor de serviço | `Helena` (idem) | v0.4.0 Alpha |
 | **Artur** | Criança / pequeno hóspede | Elevador; 13º andar; reiniciar o painel | `Artur` (idem) | v0.4.0+ (integração com elevador) |
@@ -23,8 +23,9 @@
 ## O jogador
 
 - **Quem é:** o encarregado da recepção do Hotel Véspera na noite de 1998.
-- **No jogo (v0.1.0 Alpha):** câmera fixa no escritório; o panorama de 1920×720 desliza
-  horizontalmente (pan de 0 a 640 px) por arrasto/toque, botões `<`/`>` ou teclado. Não há
+- **No jogo (v0.2.0 Alpha):** câmera fixa no escritório; o panorama de 1920×720 desliza
+  horizontalmente (pan de 0 a 640 px) por arrasto/toque, botões `<`/`>` ou teclado, com
+  sensibilidade configurável (40–200%), inércia, feedback de toque e dica contextual. Não há
   movimentação livre nem colisão.
 - **História pessoal:** a definir na fase de história (quem é, por que aceitou o trabalho, o que
   sabe do hotel). Não há detalhes canônicos além de ser o encarregado da recepção.

@@ -266,6 +266,16 @@ def build_sfx():
         x.append(env * (0.55 * math.sin(two_pi * f * t) + 0.18 * rng.uniform(-1, 1) * math.exp(-t * 160.0)))
     write_wav("ui_click.wav", x)
 
+    # Soft tactile press feedback (used on pointer-down in v0.2.0).
+    n = int(0.065 * SR)
+    x = []
+    for i in range(n):
+        t = i / SR
+        env = math.exp(-t * 78.0) * min(1.0, t / 0.004)
+        f = 520.0 - 230.0 * t
+        x.append(env * (0.62 * math.sin(two_pi * f * t) + 0.10 * rng.uniform(-1, 1) * math.exp(-t * 210.0)))
+    write_wav("ui_press.wav", x)
+
     # Lower "back" blip.
     n = int(0.14 * SR)
     x = []

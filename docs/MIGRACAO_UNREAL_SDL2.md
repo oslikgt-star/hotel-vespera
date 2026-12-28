@@ -40,22 +40,24 @@ gigabytes e de uma cadeia de build indisponível, o projeto foi reescrito do zer
 |---|---|---|
 | Engine | Unreal Engine 5.4.4 | Nenhuma: C++17 + SDL2 2.32.10 |
 | Compilação | Nunca realizada (exige UE 5.4.4 + VS 2022) | Realizada: desktop Linux e Android ARM64 (NDK r30 + CMake + Gradle) |
-| APK | Nunca gerado | **Gerado, assinado, verificado e instalado** (v0.1.0-alpha) |
+| APK | Nunca gerado | **Gerado, assinado, verificado e instalado** (v0.1.0-alpha; v0.2.0-alpha preparada, aguarda teste em aparelho) |
 | Câmera/personagem | Cápsula 3D em primeira pessoa, WASD/mouse/joysticks | Panorama 2D 1920×720 com pan por arrasto/toque/teclado (provisório) |
 | Recepção | Sala 3D feita de cubos/cilindros do motor | Escritório ilustrado gerado por script (1920×720) |
 | Interação | Line trace 3D + interface `IHotelInteractable` | Hotspots/botões 2D na UI imediata |
-| Bilhete | `AHotelWelcomeNoteActor` | Modal “Livro de Hóspedes” com o texto cânone |
+| Bilhete | `AHotelWelcomeNoteActor` | Leitor `DocumentReader` do Livro de Hóspedes com o texto cânone |
 | Noite/energia | `UHotelGameInstance` (noite 1..7 em memória) | `NightManager`, `PowerSystem`, `LuciditySystem` como fontes únicas |
-| Save | Não existia | `SaveSystem` com `savegame.dat` atômico e autosave |
-| Áudio | Não existia | `AudioManager` + 8 WAV próprios |
-| Interface | Prompts de debug | Título, Configurações, Sobre, HUD, modais — legíveis em celular |
-| Tamanho do APK | — | ~8,6 MB, 100% offline |
+| Save | Não existia | `SaveSystem` com `savegame.dat` atômico, autosave e sanitize |
+| Áudio | Não existia | `AudioManager` + 9 WAV próprios |
+| Interface | Prompts de debug | Título, Configurações, Sobre, HUD, modais e leitor de documentos — legíveis em celular |
+| Tamanho do APK | — | ~8,6 MB (v0.1.0-alpha), 100% offline |
 
-## 4. O que mudou de fato no jogo (v0.1.0 Alpha)
+## 4. O que mudou de fato no jogo (v0.2.0 Alpha)
 
-A v0.1.0 Alpha nativa já entrega mais do que a Fase 1 da Unreal: além de título/escritório,
-inclui configurações persistentes, áudio, save/load, tela “Sobre” com o cânone e os dossiês, e
-um autotest automático. Em compensação, a movimentação em primeira pessoa 3D da versão Unreal
+A v0.2.0 Alpha nativa já entrega mais do que a Fase 1 da Unreal: além de título/escritório,
+inclui configurações persistentes (volumes, sensibilidade do arrasto, efeitos e tela acesa),
+feedback de toque, animação de modais, leitor reutilizável de documentos (Livro de Hóspedes e
+histórico do telefone), áudio, save/load com sanitize, tela “Sobre” com o cânone e os dossiês, e
+um autotest automático de 70 verificações. Em compensação, a movimentação em primeira pessoa 3D da versão Unreal
 foi substituída, por ora, por um panorama 2D com pan — decisão coerente com o formato de
 recepção/escritório fixo do jogo (estilo “point-and-click” de escritório) e com a meta de
 celular. Um modo de movimentação mais rico poderá ser adicionado nas próximas versões sem
