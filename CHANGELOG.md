@@ -40,8 +40,8 @@ com esquema v2) — anexado à Release `v0.1.0-alpha`.
 - **Tela Sobre** com resumo do cânone, escopo honesto da versão, dossiês dos quatro
   personagens (Elias, Helena, Artur, O Hóspede) com retratos e créditos de tecnologia/fontes.
 - **Escritório provisório navegável:** panorama 1920×720 (arte provisória gerada por
-  `tools/generate_assets.py`; ver `docs/images/capturas/05_escritorio.png` e
-  `06_livro_hospedes.png`) com pan por arrasto/toque, inércia ao soltar, botões `<`/`>` e
+  `tools/generate_assets.py`; ver `docs/images/capturas/05_escritorio_centro.png`,
+  `06_escritorio_direita.png` e `08_livro_hospedes.png`) com pan por arrasto/toque, inércia ao soltar, botões `<`/`>` e
   teclado (`A`/`D`, setas), hotspots clicáveis para Telefone, Livro de Hóspedes e Monitor, e
   botão Menu.
 - **Modais provisórios:** Telefone (linha muda/estática, prévia da v0.1.0), Livro de Hóspedes
