@@ -1,0 +1,6 @@
+// HOTEL VÉSPERA - projeto Android (Gradle + Android Gradle Plugin).
+// As bibliotecas nativas (libSDL2.so e libmain.so) são compiladas antes pelo
+// script scripts/build-native-android.sh e copiadas para ../build/android-native.
+plugins {
+    id 'com.android.application' version '8.11.1' apply false
+}

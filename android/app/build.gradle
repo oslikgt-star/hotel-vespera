@@ -1,0 +1,91 @@
+plugins {
+    id 'com.android.application'
+}
+
+def projectRoot = rootProject.projectDir.parentFile
+def nativeOut = new File(projectRoot, 'build/android-native')
+def jniDir = new File(nativeOut, 'jniLibs')
+def stagedAssets = new File(nativeOut, 'assets')
+
+// O stage nativo é criado por scripts/build-native-android.sh; garantimos que
+// os diretórios existam para a configuração do AGP e falhamos com uma mensagem
+// clara se o stage ainda não tiver sido gerado.
+if (!jniDir.exists()) {
+    jniDir.mkdirs()
+}
+if (!stagedAssets.exists()) {
+    stagedAssets.mkdirs()
+}
+
+android {
+    namespace 'com.hotelvespera.game'
+    compileSdk 35
+    buildToolsVersion '37.0.0'
+
+    defaultConfig {
+        applicationId 'com.hotelvespera.game'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0-alpha'
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = ['src/main/java']
+            res.srcDirs = ['src/main/res']
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+            jniLibs.srcDirs = [jniDir]
+            assets.srcDirs = [stagedAssets]
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        jniLibs {
+            // As bibliotecas precisam existir extraídas em nativeLibraryDir
+            // porque libmain.so é carregada por dlopen com NEEDED libSDL2.so.
+            useLegacyPackaging = true
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+tasks.register('verifyNativeStage') {
+    doFirst {
+        def mainLib = new File(jniDir, 'arm64-v8a/libmain.so')
+        def sdlLib = new File(jniDir, 'arm64-v8a/libSDL2.so')
+        def fontAtlas = new File(stagedAssets, 'fonts/NotoSerif-Bold.bmp')
+        if (!mainLib.exists() || !sdlLib.exists() || !fontAtlas.exists()) {
+            throw new GradleException(
+                "Stage nativo ausente em ${nativeOut}. Execute antes: " +
+                "ANDROID_NDK_HOME=/caminho/do/ndk bash scripts/build-native-android.sh --out build/android-native"
+            )
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'verifyNativeStage'
+}

@@ -1,0 +1,70 @@
+LICENÇA PROPRIETÁRIA — HOTEL VÉSPERA
+Copyright © 2026 — Titular do projeto HOTEL VÉSPERA (oslikgt-star). Todos os direitos reservados.
+
+Este repositório (branch `android-native`, edição nativa em C++17 + SDL2) contém o
+código-fonte, a documentação, a identidade visual, as ilustrações, a história, os
+personagens, o material de design, os assets gerados e os demais arquivos do projeto
+"HOTEL VÉSPERA" (doravante "o Projeto"), de autoria e titularidade do titular indicado
+acima (doravante "o Titular").
+
+1. SEM CONCESSÃO DE LICENÇA
+   A publicação deste repositório para leitura, transparência, portfólio e
+   acompanhamento do desenvolvimento NÃO concede, de forma expressa ou tácita,
+   nenhuma licença ou direito de uso sobre o código-fonte, a documentação, a
+   história, os personagens, as imagens, o áudio, a marca ou qualquer outro elemento
+   do Projeto, além do direito limitado de visualizar o conteúdo publicamente.
+
+2. RESTRIÇÕES
+   Sem autorização prévia e por escrito do Titular, não é permitido:
+   a) copiar, reproduzir, modificar, adaptar ou criar obras derivadas do Projeto
+      ou de qualquer parte dele;
+   b) distribuir, publicar, sublicenciar, vender, alugar ou transferir o Projeto
+      ou qualquer parte dele, inclusive builds, APKs ou assets;
+   c) explorar comercialmente o Projeto ou qualquer parte dele;
+   d) usar o nome "HOTEL VÉSPERA", o logotipo, o emblema ou a identidade visual
+      do Projeto;
+   e) remover avisos de direitos autorais ou esta licença.
+
+3. DIREITO DE VISUALIZAÇÃO
+   Ao acessar publicamente este repositório, é concedido apenas o direito de
+   visualizar o conteúdo para fins pessoais e não comerciais de leitura e
+   avaliação. Qualquer outro uso depende de autorização escrita do Titular.
+
+4. TECNOLOGIA
+   Esta edição é construída em C++17 com SDL2, CMake, Android NDK e Gradle, sem
+   Unreal Engine. A versão anterior baseada em Unreal Engine permanece preservada
+   na branch `main`, regida pela licença da Unreal Engine (Epic Games, Inc.) no
+   que couber; nada da engine é incluído nesta branch.
+
+5. CONTEÚDO DE TERCEIROS
+   SDL2 (zlib License), fontes Noto Serif e Open Sans (SIL Open Font License 1.1)
+   e as ferramentas de build mantêm suas próprias licenças, descritas em
+   THIRD_PARTY.md. Os demais arquivos de imagem, áudio, fonte bitmap e texto
+   foram gerados pelos scripts do próprio Projeto (tools/generate_assets.py).
+
+6. ISENÇÃO DE GARANTIAS
+   O Projeto é fornecido "NO ESTADO EM QUE SE ENCONTRA" ("AS IS"), sem garantias
+   de qualquer natureza, expressas ou implícitas, incluindo adequação a um
+   propósito específico, ausência de defeitos ou de erros. O Projeto é um
+   trabalho em desenvolvimento (versão Alpha) e não foi testado em todos os
+   aparelhos ou ambientes.
+
+7. LIMITAÇÃO DE RESPONSABILIDADE
+   Em nenhuma hipótese o Titular será responsável por quaisquer danos diretos,
+   indiretos, incidentais ou consequentes decorrentes do uso ou da
+   impossibilidade de uso do Projeto ou de sua visualização.
+
+8. RESCISÃO E VIOLAÇÃO
+   Qualquer uso não autorizado encerra automaticamente as permissões limitadas
+   previstas nesta licença e sujeita o infrator às medidas legais cabíveis.
+
+9. LEI APLICÁVEL
+   Esta licença é regida pelas leis da República Federativa do Brasil. O foro
+   da comarca de domicílio do Titular é eleito para dirimir controvérsias,
+   ressalvadas normas de ordem pública.
+
+10. CONTATO
+    Assuntos de licenciamento, autorização de uso ou parcerias devem ser
+    tratados com o Titular por meio do perfil https://github.com/oslikgt-star.
+
+Para adquirir autorização de uso, entre em contato com o Titular.
