@@ -1,0 +1,76 @@
+LICENÇA PROPRIETÁRIA — HOTEL VÉSPERA
+Copyright © 2026 — Titular do projeto HOTEL VÉSPERA (oslikgt-star). Todos os direitos reservados.
+
+Este repositório contém o código-fonte, a documentação, a identidade visual, as
+ilustrações conceituais, a história, os personagens, o material de design e os
+demais arquivos do projeto "HOTEL VÉSPERA" (doravante "o Projeto"), de autoria e
+titularidade do titular indicado acima (doravante "o Titular").
+
+1. SEM CONCESSÃO DE LICENÇA
+   A publicação deste repositório para leitura, transparência, portfólio e
+   acompanhamento do desenvolvimento NÃO concede, de forma expressa ou tácita,
+   nenhuma licença ou direito de uso sobre o código-fonte, a documentação, a
+   história, os personagens, as imagens, a marca ou qualquer outro elemento do
+   Projeto, além do direito limitado de visualizar o conteúdo publicamente.
+
+2. RESTRIÇÕES
+   Sem autorização prévia e por escrito do Titular, não é permitido:
+   a) copiar, reproduzir, modificar, adaptar ou criar obras derivadas do Projeto
+      ou de qualquer parte dele;
+   b) distribuir, publicar, sublicenciar, vender, alugar ou transferir o Projeto
+      ou qualquer parte dele, inclusive builds, APKs ou assets;
+   c) explorar comercialmente o Projeto ou qualquer parte dele;
+   d) usar o nome "HOTEL VÉSPERA", o logotipo, o emblema ou a identidade visual
+      do Projeto;
+   e) remover avisos de direitos autorais ou esta licença.
+
+3. DIREITO DE VISUALIZAÇÃO
+   Ao acessar publicamente este repositório, é concedido apenas o direito de
+   visualizar o conteúdo para fins pessoais e não comerciais de leitura e
+   avaliação. Qualquer outro uso depende de autorização escrita do Titular.
+   Contribuições enviadas ao Projeto (issues, sugestões, relatórios de bugs e
+   pull requests aceitos) podem ser incorporadas pelo Titular nos termos do
+   arquivo CONTRIBUTING.md.
+
+4. UNREAL ENGINE
+   O Projeto é feito com a Unreal Engine, que é licenciada pela Epic Games, Inc.
+   sob os termos da licença da Unreal Engine (EULA / Unreal Engine License
+   Agreement). Esta licença não substitui, amplia nem restringe os direitos e
+   obrigações decorrentes da licença da Unreal Engine. "Unreal Engine" é marca
+   da Epic Games, Inc. O Projeto é independente e não é afiliado, patrocinado ou
+   endossado pela Epic Games.
+
+5. CONTEÚDO DE TERCEIROS
+   Fontes tipográficas usadas apenas na geração das ilustrações (Noto Serif e
+   Open Sans) permanecem sob a SIL Open Font License; os arquivos de fonte não
+   são redistribuídos neste repositório. Os ícones/badges do README são
+   carregados do serviço shields.io diretamente pelo GitHub. Os demais arquivos
+   de imagem do repositório foram gerados pelo script tools/art/generate_art.py
+   do próprio Projeto.
+
+6. ISENÇÃO DE GARANTIAS
+   O Projeto é fornecido "NO ESTADO EM QUE SE ENCONTRA" ("AS IS"), sem garantias
+   de qualquer natureza, expressas ou implícitas, incluindo adequação a um
+   propósito específico, ausência de defeitos ou de erros. O Projeto é um
+   trabalho em desenvolvimento e não foi compilado nem testado em todos os
+   ambientes.
+
+7. LIMITAÇÃO DE RESPONSABILIDADE
+   Em nenhuma hipótese o Titular será responsável por quaisquer danos diretos,
+   indiretos, incidentais ou consequentes decorrentes do uso ou da
+   impossibilidade de uso do Projeto ou de sua visualização.
+
+8. RESCISÃO E VIOLAÇÃO
+   Qualquer uso não autorizado encerra automaticamente as permissões limitadas
+   previstas nesta licença e sujeita o infrator às medidas legais cabíveis.
+
+9. LEI APLICÁVEL
+   Esta licença é regida pelas leis da República Federativa do Brasil. O foro
+   da comarca de domicílio do Titular é eleito para dirimir controvérsias,
+   ressalvadas normas de ordem pública.
+
+10. CONTATO
+    Assuntos de licenciamento, autorização de uso ou parcerias devem ser
+    tratados com o Titular por meio do perfil https://github.com/oslikgt-star.
+
+Para adquirir autorização de uso, entre em contato com o Titular.
